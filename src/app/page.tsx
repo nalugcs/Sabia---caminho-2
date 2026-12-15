@@ -139,7 +139,7 @@ export default function Page() {
   }
 
   if (visao.tipo === "pesquisadora") {
-    return <Pesquisadora />;
+    return <Pesquisadora onVoltar={() => setVisao({ tipo: "landing" })} />;
   }
 
   if (!codigo || !estado) {

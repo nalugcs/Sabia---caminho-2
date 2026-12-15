@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -39,7 +39,8 @@ interface DadosPesquisa {
   trilha: number;
 }
 
-export function Pesquisadora() {
+export function Pesquisadora({ onVoltar }: { onVoltar: () => void }) {
+  const acesso = useRef(new AbortController());
   const [pin, setPin] = useState("");
   const [dados, setDados] = useState<DadosPesquisa | null>(null);
   const [carregando, setCarregando] = useState(false);
@@ -47,11 +48,12 @@ export function Pesquisadora() {
   const carregar = useCallback(async (p: string) => {
     setCarregando(true);
     try {
-      const resposta = await fetch("/api/pesquisa/dados", { headers: { "x-researcher-pin": p }, cache: "no-store" });
+      const resposta = await fetch("/api/pesquisa/dados", { headers: { "x-researcher-pin": p }, cache: "no-store", signal: acesso.current.signal });
       if (!resposta.ok) throw new Error("PIN inválido ou acesso indisponível.");
       const d = (await resposta.json()) as DadosPesquisa;
-      setDados(d);
+      if (!acesso.current.signal.aborted) setDados(d);
     } catch (e) {
+      if (acesso.current.signal.aborted) return;
       toast({ title: "Acesso negado", description: (e as Error).message, variant: "destructive" });
     } finally {
       setCarregando(false);
@@ -59,17 +61,19 @@ export function Pesquisadora() {
   }, []);
 
   function baixar(tipo: string) {
-    fetch(`/api/pesquisa/export?tipo=${encodeURIComponent(tipo)}`, { headers: { "x-researcher-pin": pin }, cache: "no-store" })
+    fetch(`/api/pesquisa/export?tipo=${encodeURIComponent(tipo)}`, { headers: { "x-researcher-pin": pin }, cache: "no-store", signal: acesso.current.signal })
       .then(async (resposta) => {
         if (!resposta.ok) throw new Error("Não foi possível exportar os dados.");
-        const url = URL.createObjectURL(await resposta.blob());
+        const arquivo = await resposta.blob();
+        if (acesso.current.signal.aborted) return;
+        const url = URL.createObjectURL(arquivo);
         const link = document.createElement("a");
         link.href = url;
         link.download = `sabia_${tipo}.csv`;
         link.click();
         URL.revokeObjectURL(url);
       })
-      .catch((e) => toast({ title: "Erro na exportação", description: (e as Error).message, variant: "destructive" }));
+      .catch((e) => !acesso.current.signal.aborted && toast({ title: "Erro na exportação", description: (e as Error).message, variant: "destructive" }));
   }
 
   if (!dados) {
@@ -103,6 +107,7 @@ export function Pesquisadora() {
                 {carregando ? "Verificando..." : "Entrar"}
               </Button>
             </form>
+            <Button variant="ghost" className="mt-2 w-full" onClick={() => { acesso.current.abort(); onVoltar(); }}>Voltar ao início</Button>
           </CardContent>
         </Card>
       </div>
@@ -119,7 +124,7 @@ export function Pesquisadora() {
             </div>
             <h1 className="fonte-marca text-2xl font-semibold mt-1">Área da pesquisadora</h1>
           </div>
-          <Button variant="outline" className="bg-transparent border-creme/30 text-creme/80 hover:bg-creme/10 hover:text-creme" onClick={() => { setPin(""); setDados(null); }}>
+          <Button variant="outline" className="bg-transparent border-creme/30 text-creme/80 hover:bg-creme/10 hover:text-creme" onClick={() => { acesso.current.abort(); setPin(""); setDados(null); onVoltar(); }}>
             Sair
           </Button>
         </div>
