@@ -1,3 +1,4 @@
+import { simularLimiteQA } from "@/lib/db";
 import { praticaGuiada } from "./guiado";
 // Camada de provedores de IA: Gemini → Groq → resposta local.
 
@@ -170,6 +171,7 @@ export async function gerarTexto(
         continue;
       const chamar = google ? chamarGoogle : chamarGroq;
       try {
+        if (google && simularLimiteQA()) throw new FalhaHTTP(429);
         const texto = await solicitar(
           (signal) => chamar(prompt, opts.temperatura ?? 0.7, signal),
           opts.prazoProvedorMs ?? 12000,
