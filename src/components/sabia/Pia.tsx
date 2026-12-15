@@ -6,6 +6,7 @@ export function Pia({
   dica,
   inicio,
   idiomaDica,
+  rotuloDica = "Pedir dica",
   feliz = false,
   destaque = false,
 }: {
@@ -13,6 +14,7 @@ export function Pia({
   dica: string;
   inicio?: string;
   idiomaDica?: string;
+  rotuloDica?: string;
   feliz?: boolean;
   destaque?: boolean;
 }) {
@@ -200,7 +202,7 @@ export function Pia({
           aria-expanded={aberta}
           onClick={() => mudar(!aberta)}
         >
-          {aberta ? "Voltar" : "Pedir dica"}
+          {aberta ? "Voltar" : rotuloDica}
         </button>
       </div>
     </div>

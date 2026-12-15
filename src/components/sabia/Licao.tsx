@@ -221,7 +221,7 @@ export function Licao({ codigo, lessonNumber, mode: solicitado, onEncerrada, onV
       {eConversa && (
         <>
           <main className="flex-1 mx-auto w-full max-w-2xl px-4 sm:px-6 py-5">
-<Pia fala={pensando?"Estou acompanhando…":mensagens.length>2?"Experimente fazer uma pergunta de volta.":"Comece com uma frase curta."} dica="Se faltar uma palavra, descreva para que serve ou peça ajuda em português."/>
+<Pia rotuloDica="Estratégia da Pia" fala={pensando?"Estou acompanhando…":mensagens.length>2?"Experimente fazer uma pergunta de volta.":"Comece com uma frase curta."} dica="Se faltar uma palavra, descreva para que serve ou peça ajuda em português."/>
             <ScrollArea className="h-full">
               <div className="space-y-4 pb-4">
                 {mensagens.map((m) =>
@@ -256,8 +256,8 @@ export function Licao({ codigo, lessonNumber, mode: solicitado, onEncerrada, onV
                   onClick={pedirDica}
                   disabled={pensando || encerrando}
                   className="shrink-0 border-verde/40 text-verde hover:bg-areia"
-                  aria-label="Pedir dica"
-                  title="Pedir dica"
+                  aria-label="Pedir dica da professora"
+                  title="Pedir dica da professora"
                 >
                   <CircleHelp className="w-5 h-5" aria-hidden />
                 </Button>
@@ -287,7 +287,7 @@ export function Licao({ codigo, lessonNumber, mode: solicitado, onEncerrada, onV
                 </Button>
               </div>
               <p className="mt-1.5 text-[11px] text-muted-foreground">
-                Enter envia · Shift+Enter quebra linha · dica conta como “dicas usadas” nas métricas
+                Enter envia · Shift+Enter quebra linha · Só a dica da professora entra nas métricas da conversa.
               </p>
             </div>
           </div>

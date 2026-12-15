@@ -51,7 +51,13 @@ export async function POST(req: Request) {
     );
     if (!ctx) return NextResponse.json({ erro: "Lição não encontrada." }, { status: 404 });
 
-    const { texto, provedor, latencyMs } = await gerarTexto(promptDicaConversa(ctx));
+    const recentes = await db.chatMessage.findMany({
+      where: { sessionId },
+      orderBy: { createdAt: "desc" },
+      select: { role: true, content: true },
+      take: 6,
+    });
+    const { texto, provedor, latencyMs } = await gerarTexto(promptDicaConversa(ctx, recentes.reverse()));
     const { exibicao } = extrairNotaOculta(texto);
 
     const msg = await db.$transaction(async tx => {
