@@ -24,13 +24,17 @@ export async function GET(req: Request) {
     if (tipo === "metricas") {
       const sessoes = await db.lessonSession.findMany({
         where: { status: "ENCERRADA" },
-        include: { participant: true, micro: true },
+        include: {
+          participant: true,
+          micro: true,
+          messages: { where: { role: "PROFESSORA" }, select: { provider: true } },
+        },
         orderBy: [{ participant: { code: "asc" } }, { lessonNumber: "asc" }],
       });
       cabecalho = [
         "codigo", "idioma", "idade", "nivel_declarado", "licao", "nivel_licao", "modo",
         "nota", "acertos", "interacoes", "dicas", "tempo_seg", "provedor", "micro_respondido", "data_encerramento",
-        "exercicios_respondidos", "exercicios_corretos", "percentual_acerto", "revisao", "atividade",
+        "exercicios_respondidos", "exercicios_corretos", "percentual_acerto", "revisao", "atividade", "provedores_conversa",
       ];
       linhas = sessoes.map((s) => [
         idPesquisa(s.participant.id),
@@ -53,6 +57,7 @@ export async function GET(req: Request) {
         s.exercisesTotal > 0 ? String(Math.round((s.exercisesCorrect / s.exercisesTotal) * 100)) : "",
         s.isReview ? "1" : "0",
         "A-" + idPesquisa(s.id).slice(2),
+        [...new Set(s.messages.map((m) => m.provider).filter(Boolean))].sort().join(" + "),
       ]);
     } else if (tipo === "micro") {
       const micros = await db.microQuestionnaire.findMany({

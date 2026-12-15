@@ -119,11 +119,29 @@ export async function GET(req: Request) {
       : null;
 
     // confiabilidade: incidentes por provedor
-    const incidentes = await db.incidentLog.groupBy({
-      by: ["provider", "type"],
+    const grupos = await db.incidentLog.groupBy({
+      by: ["provider", "type", "detail"],
       _count: { _all: true },
     });
 
+    // Nunca expor detalhes livres do log no painel.
+    const classificados = grupos.map(({ detail, ...grupo }) => ({
+      ...grupo,
+      motivo: detail === "HTTP 429" ? "Limite de uso (429)"
+        : detail === "HTTP 401" ? "Credencial recusada (401)"
+        : detail === "HTTP 403" ? "Acesso negado (403)"
+        : detail === "Prazo excedido" ? "Tempo esgotado"
+        : detail === "Resposta inválida ou incompleta" ? "Resposta incompleta"
+        : "Outra falha",
+    }));
+    const incidentes: typeof classificados = [];
+    for (const item of classificados) {
+      const anterior = incidentes.find((i) =>
+        i.provider === item.provider && i.type === item.type && i.motivo === item.motivo
+      );
+      if (anterior) anterior._count._all += item._count._all;
+      else incidentes.push(item);
+    }
     return NextResponse.json({
       resumo: {
         totalParticipantes: participantes.length,

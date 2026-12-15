@@ -35,7 +35,7 @@ interface DadosPesquisa {
   microResumo: { licao: number; n: number; ml1: number; ml2: number; ml3: number; ml4: number }[];
   questionarioResumo: { subescala: string; media: number }[];
   dg: { satisfacao: number; recomendacao: number } | null;
-  incidentes: { provider: string; type: string; _count: { _all: number } }[];
+  incidentes: { provider: string; type: string; motivo?: string; _count: { _all: number } }[];
   trilha: number;
 }
 
@@ -150,7 +150,7 @@ export function Pesquisadora({ onVoltar }: { onVoltar: () => void }) {
         <div className="mt-3 flex flex-wrap gap-2 text-xs text-tinta/70">
           {Object.entries(dados.resumo.idiomas).map(([idioma, n]) => (
             <Badge key={idioma} variant="outline" className="border-verde/40">
-              {idioma}: {n}
+              {idioma === "Frances" ? "Francês" : idioma === "Ingles" ? "Inglês" : idioma}: {n}
             </Badge>
           ))}
         </div>
@@ -350,7 +350,7 @@ export function Pesquisadora({ onVoltar }: { onVoltar: () => void }) {
                   <div className="mt-3 space-y-2 text-sm">
                     {dados.incidentes.map((i, idx) => (
                       <div key={idx} className="flex items-center justify-between rounded-lg border border-border px-4 py-2.5">
-                        <span className="font-mono text-xs">{i.type} · {i.provider}</span>
+                        <span className="text-xs break-words">{i.provider} · {i.motivo ?? i.type}</span>
                         <Badge variant="outline" className="border-ruivo/40 text-ruivo">{i._count._all}×</Badge>
                       </div>
                     ))}
@@ -361,7 +361,7 @@ export function Pesquisadora({ onVoltar }: { onVoltar: () => void }) {
                   </p>
                 )}
                 <p className="mt-4 text-xs text-muted-foreground leading-relaxed">
-                  Contagem de falhas por provedor e tipo. Uma mesma tentativa pode gerar mais de um incidente.
+                  Contagem de falhas por provedor e motivo. Uma mesma tentativa pode gerar mais de um incidente. No CSV de métricas, “provedor” indica o encerramento e “provedores_conversa” reúne os serviços das mensagens da professora, incluindo abertura e dicas. “local” identifica o modo guiado.
                 </p>
               </CardContent>
             </Card>
