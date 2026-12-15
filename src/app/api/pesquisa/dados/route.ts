@@ -21,7 +21,7 @@ export async function GET(req: Request) {
       include: {
         sessions: {
           where: { status: "ENCERRADA" },
-          orderBy: { lessonNumber: "asc" },
+          orderBy: [{ lessonNumber: "asc" }, { startedAt: "asc" }, { id: "asc" }],
           select: { lessonNumber: true, score: true, correctCount: true, durationSec: true },
         },
         finalAnswer: { select: { dg1: true, dg2: true } },
@@ -62,6 +62,7 @@ export async function GET(req: Request) {
       .map(([licao, g]) => ({
         licao: Number(licao),
         n: g.n,
+        avaliadas: g.avaliadas,
         mediaNota: g.avaliadas ? Math.round((g.somaNota / g.avaliadas) * 10) / 10 : null,
         mediaAcertos: Math.round((g.somaAcertos / g.n) * 10) / 10,
         mediaTempoMin: Math.round((g.somaTempo / g.n / 60) * 10) / 10,
@@ -126,6 +127,9 @@ export async function GET(req: Request) {
     return NextResponse.json({
       resumo: {
         totalParticipantes: participantes.length,
+        atividades: sessoes.length,
+        micro: micros.length,
+        finais: finais.length,
         finalizados: participantes.filter((p) => p.status === "FINALIZADO").length,
         totalLicoes: participantes.reduce((n,p)=>n+p.lessonProgress,0),
         idiomas: {

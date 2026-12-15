@@ -166,10 +166,11 @@ export async function POST(req: Request) {
 
     // Trava a sessão antes de alterar a questão. O placar acompanha a mesma transação.
     const resultado = await db.$transaction(async (tx) => {
-      const aberta = await tx.$queryRaw<
-        { id: string }[]
-      >`SELECT id FROM "LessonSession" WHERE id = ${ex.sessionId} AND status = 'EM_ANDAMENTO' FOR UPDATE`;
-      if (!aberta.length) return null;
+      const aberta = await tx.lessonSession.updateMany({
+        where: { id: ex.sessionId, status: "EM_ANDAMENTO" },
+        data: { interactionCount: { increment: 0 } },
+      });
+      if (!aberta.count) return null;
       const gravacao = await tx.exercise.updateMany({
         where: { id: exerciseId, respondidoEm: null },
         data: {

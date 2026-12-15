@@ -30,7 +30,7 @@ export async function GET(req: Request) {
       cabecalho = [
         "codigo", "idioma", "idade", "nivel_declarado", "licao", "nivel_licao", "modo",
         "nota", "acertos", "interacoes", "dicas", "tempo_seg", "provedor", "micro_respondido", "data_encerramento",
-        "exercicios_respondidos", "exercicios_corretos", "percentual_acerto", "revisao",
+        "exercicios_respondidos", "exercicios_corretos", "percentual_acerto", "revisao", "atividade",
       ];
       linhas = sessoes.map((s) => [
         idPesquisa(s.participant.id),
@@ -52,13 +52,14 @@ export async function GET(req: Request) {
         String(s.exercisesCorrect),
         s.exercisesTotal > 0 ? String(Math.round((s.exercisesCorrect / s.exercisesTotal) * 100)) : "",
         s.isReview ? "1" : "0",
+        "A-" + idPesquisa(s.id).slice(2),
       ]);
     } else if (tipo === "micro") {
       const micros = await db.microQuestionnaire.findMany({
         include: { participant: true },
         orderBy: [{ participant: { code: "asc" } }, { lessonNumber: "asc" }],
       });
-      cabecalho = ["codigo", "idioma", "licao", "ml1_utilidade", "ml2_clareza", "ml3_dificuldade", "ml4_realismo", "tempo_min"];
+      cabecalho = ["codigo", "idioma", "licao", "ml1_utilidade", "ml2_clareza", "ml3_dificuldade", "ml4_realismo", "tempo_min", "atividade"];
       linhas = micros.map((m) => [
         idPesquisa(m.participant.id),
         m.participant.language,
@@ -68,6 +69,7 @@ export async function GET(req: Request) {
         String(m.ml3),
         String(m.ml4),
         String(m.tempoMin ?? ""),
+        "A-" + idPesquisa(m.sessionId).slice(2),
       ]);
     } else if (tipo === "final") {
       const finais = await db.finalQuestionnaire.findMany({

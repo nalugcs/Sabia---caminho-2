@@ -96,7 +96,7 @@ export async function POST(req: Request) {
     );
 
     const fechamento = await db.lessonSession.updateMany({
-      where: { id: sessionId, status: "EM_ANDAMENTO", interactionCount: session.interactionCount },
+      where: { id: sessionId, status: "EM_ANDAMENTO", interactionCount: session.interactionCount, hintsUsed: session.hintsUsed },
       data: {
         status: "ENCERRADA",
         endedAt: new Date(),

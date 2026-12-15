@@ -122,9 +122,12 @@ export async function POST(req: Request) {
     const mensagem = abertura ? extrairNotaOculta(abertura.texto) : null;
     const resultado = await db.$transaction(async (tx) => {
       // Todas as instâncias da API disputam a mesma linha, apenas para este aluno.
-      const [atual] = await tx.$queryRaw<
-        { lessonProgress: number }[]
-      >`SELECT "lessonProgress" FROM "Participant" WHERE "id" = ${p.id} FOR UPDATE`;
+      // Incremento zero obtém a trava da linha no esquema configurado pelo Prisma.
+      const atual = await tx.participant.update({
+        where: { id: p.id },
+        data: { lessonProgress: { increment: 0 } },
+        select: { lessonProgress: true },
+      });
       const existente = await tx.lessonSession.findFirst(busca);
       if (existente) return { sessao: existente, retomada: true };
       const sessao = await tx.lessonSession.create({

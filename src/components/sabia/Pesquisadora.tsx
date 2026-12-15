@@ -10,9 +10,12 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
 import { Download, Lock, BarChart3, Users, LineChart as LineChartIcon, ShieldCheck } from "lucide-react";
 
+const nomes: Record<string,string> = { UT:"Utilidade", CF:"Clareza do feedback", DF:"Adequação da dificuldade", RE:"Realismo", CT:"Contribuição percebida para o aprendizado" };
+
 interface DadosPesquisa {
   resumo: {
     totalParticipantes: number;
+    atividades: number; micro: number; finais: number;
     finalizados: number;
     totalLicoes: number;
     idiomas: Record<string, number>;
@@ -28,7 +31,7 @@ interface DadosPesquisa {
     evolucao: { licao: number; nota: number | null }[];
     questionarioFinal: boolean;
   }[];
-  metricasPorLicao: { licao: number; n: number; mediaNota: number | null; mediaAcertos: number; mediaTempoMin: number }[];
+  metricasPorLicao: { licao: number; n: number; avaliadas: number; mediaNota: number | null; mediaAcertos: number; mediaTempoMin: number }[];
   microResumo: { licao: number; n: number; ml1: number; ml2: number; ml3: number; ml4: number }[];
   questionarioResumo: { subescala: string; media: number }[];
   dg: { satisfacao: number; recomendacao: number } | null;
@@ -116,7 +119,7 @@ export function Pesquisadora() {
             </div>
             <h1 className="fonte-marca text-2xl font-semibold mt-1">Área da pesquisadora</h1>
           </div>
-          <Button variant="outline" className="bg-transparent border-creme/30 text-creme/80 hover:bg-creme/10 hover:text-creme" onClick={() => setDados(null)}>
+          <Button variant="outline" className="bg-transparent border-creme/30 text-creme/80 hover:bg-creme/10 hover:text-creme" onClick={() => { setPin(""); setDados(null); }}>
             Sair
           </Button>
         </div>
@@ -147,8 +150,10 @@ export function Pesquisadora() {
           ))}
         </div>
 
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm"><p>{dados.resumo.atividades} atividades encerradas · {dados.resumo.micro} microquestionários · {dados.resumo.finais} questionários finais</p>
+          <Button variant="outline" disabled={carregando} onClick={()=>carregar(pin)}>{carregando?"Atualizando…":"Atualizar dados"}</Button></div>
         <Tabs defaultValue="participantes" className="mt-6">
-          <TabsList className="bg-areia/70">
+          <TabsList className="bg-areia/70 grid grid-cols-1 min-[410px]:grid-cols-2 sm:grid-cols-4 w-full h-auto gap-1">
             <TabsTrigger value="participantes"><Users className="w-4 h-4 mr-1.5" aria-hidden />Participantes</TabsTrigger>
             <TabsTrigger value="licoes"><BarChart3 className="w-4 h-4 mr-1.5" aria-hidden />Por lição</TabsTrigger>
             <TabsTrigger value="percepcao"><LineChartIcon className="w-4 h-4 mr-1.5" aria-hidden />Percepção</TabsTrigger>
@@ -168,7 +173,7 @@ export function Pesquisadora() {
                       <TableHead>Nível decl.</TableHead>
                       <TableHead>Lições</TableHead>
                       <TableHead>Média</TableHead>
-                      <TableHead>Evolução das notas (L1→L10)</TableHead>
+                      <TableHead>Notas por atividade (L1→L10)</TableHead>
                       <TableHead>Final</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -183,13 +188,13 @@ export function Pesquisadora() {
                         <TableCell>{p.mediaNotas != null ? p.mediaNotas.toFixed(1) : "—"}</TableCell>
                         <TableCell>
                           <span className="flex items-end gap-[2px] h-8" aria-hidden>
-                            {p.evolucao.map((e) => {
+                            {p.evolucao.map((e, idx) => {
                               const altura = Math.max(3, Math.round(((e.nota || 0) / 10) * 28));
                               return (
                                 <span
-                                  key={e.licao}
+                                  key={idx}
                                   title={`L${e.licao}: ${e.nota?.toFixed(1) ?? "sem avaliação"}`}
-                                  className="w-2 rounded-sm bg-verde-folha"
+                                  className={e.nota == null ? "w-2 rounded-sm bg-gray-300" : "w-2 rounded-sm bg-verde-folha"}
                                   style={{ height: altura }}
                                 />
                               );
@@ -223,12 +228,12 @@ export function Pesquisadora() {
           <TabsContent value="licoes" className="mt-4 space-y-4">
             <Card className="bg-white border-verde/20">
               <CardContent className="p-0">
-                <div className="px-5 pt-4 font-semibold text-[15px]">Desempenho por lição (médias)</div>
+                <div className="px-5 pt-4 font-semibold text-[15px]">Desempenho por lição (médias)</div><p className="px-5 py-3 text-sm">Cada atividade encerrada conta uma vez, inclusive revisões. A nota média usa apenas atividades avaliadas. Acertos contam respostas corretas em exercícios ou turnos com nota a partir de 7 na conversa.</p>
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-areia/50">
                       <TableHead>Lição</TableHead>
-                      <TableHead>n</TableHead>
+                      <TableHead>Atividades</TableHead><TableHead>Com nota</TableHead>
                       <TableHead>Nota média</TableHead>
                       <TableHead>Acertos</TableHead>
                       <TableHead>Tempo (min)</TableHead>
@@ -238,7 +243,7 @@ export function Pesquisadora() {
                     {dados.metricasPorLicao.map((m) => (
                       <TableRow key={m.licao}>
                         <TableCell>L{m.licao}</TableCell>
-                        <TableCell>{m.n}</TableCell>
+                        <TableCell>{m.n}</TableCell><TableCell>{m.avaliadas}</TableCell>
                         <TableCell>{m.mediaNota?.toFixed(1) ?? "—"}</TableCell>
                         <TableCell>{m.mediaAcertos.toFixed(1)}</TableCell>
                         <TableCell>{m.mediaTempoMin.toFixed(1)}</TableCell>
@@ -246,7 +251,7 @@ export function Pesquisadora() {
                     ))}
                     {dados.metricasPorLicao.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                        <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
                           Sem lições encerradas ainda.
                         </TableCell>
                       </TableRow>
@@ -303,7 +308,7 @@ export function Pesquisadora() {
                     {dados.questionarioResumo.map((s) => (
                       <div key={s.subescala}>
                         <div className="flex justify-between text-sm">
-                          <span className="font-medium">{s.subescala}</span>
+                          <span className="font-medium">{s.subescala} · {nomes[s.subescala]}</span>
                           <span className="font-mono">{s.media.toFixed(1)}</span>
                         </div>
                         <div className="mt-1 h-3 rounded-full bg-areia overflow-hidden">
@@ -316,7 +321,7 @@ export function Pesquisadora() {
                       </div>
                     ))}
                     {dados.dg && (
-                      <div className="mt-4 rounded-xl bg-areia/50 border border-verde/20 p-4 text-sm flex gap-6">
+                      <div className="mt-4 rounded-xl bg-areia/50 border border-verde/20 p-4 text-sm flex flex-wrap gap-6">
                         <span>Satisfação geral: <b>{dados.dg.satisfacao.toFixed(1)}</b>/5</span>
                         <span>Recomendação: <b>{dados.dg.recomendacao.toFixed(1)}</b>/10</span>
                       </div>
@@ -347,12 +352,11 @@ export function Pesquisadora() {
                   </div>
                 ) : (
                   <p className="mt-3 text-sm text-muted-foreground">
-                    Nenhum incidente registrado — as chamadas de IA fluíram pelo provedor primário.
+                    Nenhum incidente registrado. Isso não confirma o uso de um provedor externo.
                   </p>
                 )}
                 <p className="mt-4 text-xs text-muted-foreground leading-relaxed">
-                  Cada fallback (Gemini → Groq → regra local) é registrado para a seção de
-                  confiabilidade do TCC: a lição nunca para por indisponibilidade de API.
+                  Contagem de falhas por provedor e tipo. Uma mesma tentativa pode gerar mais de um incidente.
                 </p>
               </CardContent>
             </Card>
@@ -363,12 +367,12 @@ export function Pesquisadora() {
         <section className="mt-8" aria-labelledby="export">
           <h2 id="export" className="fonte-marca text-lg font-semibold">Exportar dados para análise</h2>
           <p className="mt-1 text-sm text-tinta/70">
-            A coluna codigo identifica a mesma pessoa nos três arquivos sem revelar o código de acesso. Revise os textos livres antes de compartilhar.
+            Use a coluna atividade para ligar cada atividade ao seu microquestionário. A coluna codigo identifica a mesma pessoa nos três arquivos sem revelar o código de acesso. Revise os textos livres antes de compartilhar.
           </p>
-          <div className="mt-3 flex flex-wrap gap-3">
+          <div className="mt-3 flex flex-wrap gap-3 [&_button]:whitespace-normal [&_button]:h-auto [&_button]:max-w-full">
             <Button onClick={() => baixar("metricas")} className="bg-verde hover:bg-verde/90 text-creme">
               <Download className="w-4 h-4 mr-1.5" aria-hidden />
-              metricas.csv (uma linha por lição)
+              metricas.csv (uma linha por atividade)
             </Button>
             <Button onClick={() => baixar("micro")} className="bg-verde hover:bg-verde/90 text-creme">
               <Download className="w-4 h-4 mr-1.5" aria-hidden />
