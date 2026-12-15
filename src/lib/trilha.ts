@@ -52,7 +52,7 @@ export function estadoDasLicoes(
 
   const licoes: EstadoLicao[] = [];
   for (let n = 1; n <= TRILHA_LICOES; n++) {
-    const sessoes = (porLicao.get(n) || []).sort((a, b) => (a.status === "EM_ANDAMENTO" ? -1 : 1));
+    const sessoes = porLicao.get(n) || [];
     const andamento = sessoes.find((s) => s.status === "EM_ANDAMENTO");
     const encerradas = sessoes.filter((s) => s.status === "ENCERRADA");
     const concluida = n <= progressoConcluidas;
@@ -75,10 +75,10 @@ export function estadoDasLicoes(
         });
       } else {
         atual.vezes += 1;
-        if ((s.score ?? 0) > (atual.nota ?? 0)) {
+        if (s.endedAt && s.endedAt > atual.ultima) atual.ultima = s.endedAt;
+        if (s.score !== null && (atual.nota === null || s.score > atual.nota)) {
           atual.nota = s.score;
           atual.percentual = percentual;
-          atual.ultima = s.endedAt || atual.ultima;
         }
       }
     }

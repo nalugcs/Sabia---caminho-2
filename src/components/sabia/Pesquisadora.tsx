@@ -28,7 +28,7 @@ interface DadosPesquisa {
     evolucao: { licao: number; nota: number | null }[];
     questionarioFinal: boolean;
   }[];
-  metricasPorLicao: { licao: number; n: number; mediaNota: number; mediaAcertos: number; mediaTempoMin: number }[];
+  metricasPorLicao: { licao: number; n: number; mediaNota: number | null; mediaAcertos: number; mediaTempoMin: number }[];
   microResumo: { licao: number; n: number; ml1: number; ml2: number; ml3: number; ml4: number }[];
   questionarioResumo: { subescala: string; media: number }[];
   dg: { satisfacao: number; recomendacao: number } | null;
@@ -188,7 +188,7 @@ export function Pesquisadora() {
                               return (
                                 <span
                                   key={e.licao}
-                                  title={`L${e.licao}: ${(e.nota || 0).toFixed(1)}`}
+                                  title={`L${e.licao}: ${e.nota?.toFixed(1) ?? "sem avaliação"}`}
                                   className="w-2 rounded-sm bg-verde-folha"
                                   style={{ height: altura }}
                                 />
@@ -239,7 +239,7 @@ export function Pesquisadora() {
                       <TableRow key={m.licao}>
                         <TableCell>L{m.licao}</TableCell>
                         <TableCell>{m.n}</TableCell>
-                        <TableCell>{m.mediaNota.toFixed(1)}</TableCell>
+                        <TableCell>{m.mediaNota?.toFixed(1) ?? "—"}</TableCell>
                         <TableCell>{m.mediaAcertos.toFixed(1)}</TableCell>
                         <TableCell>{m.mediaTempoMin.toFixed(1)}</TableCell>
                       </TableRow>
@@ -363,7 +363,7 @@ export function Pesquisadora() {
         <section className="mt-8" aria-labelledby="export">
           <h2 id="export" className="fonte-marca text-lg font-semibold">Exportar dados para análise</h2>
           <p className="mt-1 text-sm text-tinta/70">
-            CSVs pseudonimizados (código, nunca nome) — prontos para o pandas.
+            A coluna codigo identifica a mesma pessoa nos três arquivos sem revelar o código de acesso. Revise os textos livres antes de compartilhar.
           </p>
           <div className="mt-3 flex flex-wrap gap-3">
             <Button onClick={() => baixar("metricas")} className="bg-verde hover:bg-verde/90 text-creme">

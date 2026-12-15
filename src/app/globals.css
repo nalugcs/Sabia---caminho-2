@@ -1,4 +1,5 @@
-@import "tailwindcss";
+@import "tailwindcss" source("../");
+@source "../../demo";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
@@ -143,4 +144,31 @@
 button.touch-manipulation {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes respirar {50% {transform:translateY(-3px) rotate(3deg)}}
+  @keyframes piscar {0%,94%,100% {transform:scaleY(1)}97% {transform:scaleY(.08)}}
+  @keyframes pular {40% {transform:translateY(-12px) rotate(-9deg)}70% {transform:translateY(2px)}}
+  @keyframes acenar {50% {transform:rotate(65deg)}}
+  .pia {animation:respirar 3s infinite ease-in-out}
+  .olho {transform-origin:center;transform-box:fill-box;animation:piscar 4s infinite}
+  .pia-salta {animation:pular .55s ease-out}
+  .pia-salta .asa, button:hover .asa {transform-origin:44px 61px;animation:acenar .42s 2}
+}
+
+.pia-palco {
+  width: 168px;
+  height: 134px;
+  overflow: hidden;
+  border-radius: 84px 84px 24px 24px;
+  background: radial-gradient(ellipse at 50% 80%, #ffedc5, #ffc44c);
+  box-shadow: inset 0 0 0 2px #fff3, 0 14px 26px #06160e35;
+}
+.pia-palco svg {width: 108%; max-width:none; margin-left:-6%; margin-top:-4%}
+@media (prefers-reduced-motion: no-preference) {
+  .pupila {transform:translate(var(--olhar-x,1px),var(--olhar-y,0)); transition:transform 110ms ease-out}
+}
+@media (prefers-reduced-motion: reduce) {
+  .animar-entrada, .vibrar-erro, .vibrar-ok {animation:none}
 }

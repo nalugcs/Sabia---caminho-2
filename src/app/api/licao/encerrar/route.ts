@@ -50,6 +50,10 @@ export async function POST(req: Request) {
     const exercisesTotal = respondidos.length;
     const exercisesCorrect = respondidos.filter((e) => e.correta === true).length;
 
+    if (!interacoes && !exercisesTotal) {
+      return NextResponse.json({ erro: "Envie ao menos uma resposta antes de encerrar." }, { status: 400 });
+    }
+
     const paraMetricas: SessaoParaMetrica = {
       mode: session.mode,
       exercisesTotal,
@@ -59,7 +63,8 @@ export async function POST(req: Request) {
       notas: notasConversa,
     };
     const metricas = metricasSessao(paraMetricas);
-    const notaFinal = notaFinalSessao(paraMetricas);
+    const semNota = metricas.tipo === "conversa" && !notasConversa.length;
+    const score = semNota ? null : Math.round(notaFinalSessao(paraMetricas) * 10) / 10;
 
     const durationSec = Math.max(
       0,
@@ -79,7 +84,7 @@ export async function POST(req: Request) {
 
     const descricaoMetricas =
       session.mode === "conversa"
-        ? `- Interações do aluno: ${interacoes}\n- Nota média das interações: ${metricas.notaMedia.toFixed(1)}/10\n- Dicas usadas: ${session.hintsUsed}\n- Tempo: ${Math.round(durationSec / 60)} min`
+        ? `- Interações do aluno: ${interacoes}\n- Nota média das interações: ${semNota ? "sem avaliação" : metricas.notaMedia.toFixed(1)+"/10"}\n- Dicas usadas: ${session.hintsUsed}\n- Tempo: ${Math.round(durationSec / 60)} min`
         : `- Questões respondidas: ${exercisesTotal} de ${exercicios.length}\n- Acertos: ${exercisesCorrect} (${metricas.percentual}%)\n- Dicas usadas: ${session.hintsUsed}\n- Tempo: ${Math.round(durationSec / 60)} min`;
 
     const { texto, provedor } = await gerarTexto(
@@ -90,12 +95,12 @@ export async function POST(req: Request) {
       )
     );
 
-    await db.lessonSession.update({
-      where: { id: sessionId },
+    const fechamento = await db.lessonSession.updateMany({
+      where: { id: sessionId, status: "EM_ANDAMENTO", interactionCount: session.interactionCount },
       data: {
         status: "ENCERRADA",
         endedAt: new Date(),
-        score: Math.round(notaFinal * 10) / 10,
+        score,
         interactionCount: paraMetricas.interactionCount,
         correctCount: paraMetricas.correctCount,
         exercisesTotal,
@@ -105,6 +110,8 @@ export async function POST(req: Request) {
         provider: provedor,
       },
     });
+
+    if (!fechamento.count) return NextResponse.json({erro:"A atividade mudou. Retome a lição para atualizar o resultado."},{status:409});
 
     // ações disponíveis pós-atividade (navegação livre — feedback item 6)
     const encerradasNestaLicao = await db.lessonSession.count({
@@ -116,8 +123,8 @@ export async function POST(req: Request) {
     const proxima = session.lessonNumber + 1;
 
     return NextResponse.json({
-      score: Math.round(notaFinal * 10) / 10,
-      metricas,
+      score,
+      metricas: {...metricas, notaMedia: score},
       incompletas,
       dicas: session.hintsUsed,
       tempoSec: durationSec,

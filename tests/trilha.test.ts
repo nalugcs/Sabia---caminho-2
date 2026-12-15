@@ -101,3 +101,21 @@ describe("podeConcluirLicao — validação do avanço explícito", () => {
     expect(r.ok).toBe(false);
   });
 });
+
+test("retomada respeita a prioridade de sessões legadas definida pela consulta", () => {
+  const sessoes = ["prioritaria", "outra"].map(sessionId => sessao({ sessionId, status: "EM_ANDAMENTO" }));
+  expect(estadoDasLicoes(sessoes, 0)[0].emAndamento?.sessionId).toBe("prioritaria");
+});
+
+test("a tentativa mais recente e a melhor nota são independentes", () => {
+  const ultima = "2026-12-10T00:00:00.000Z";
+  const sessoes = [sessao({ score: 8 }), sessao({ score: 4, endedAt: ultima })];
+  for (const ordem of [sessoes, [...sessoes].reverse()]) {
+    expect(estadoDasLicoes(ordem, 0)[0].praticado[0]).toMatchObject({ nota: 8, ultima });
+  }
+});
+
+test("uma avaliação com nota zero prevalece sobre uma conversa sem avaliação", () => {
+  const sessoes = [null, 0].map(score => sessao({ mode: "conversa", score }));
+  expect(estadoDasLicoes(sessoes, 0)[0].praticado[0].nota).toBe(0);
+});

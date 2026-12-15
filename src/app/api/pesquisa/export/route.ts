@@ -1,3 +1,4 @@
+import { idPesquisa, celulaCSV } from "@/lib/identificador";
 import { db } from "@/lib/db";
 import { PIN_PESQUISADORA } from "@/lib/pesquisa";
 import { pinCorreto, permitir, ipDe } from "@/lib/security";
@@ -32,7 +33,7 @@ export async function GET(req: Request) {
         "exercicios_respondidos", "exercicios_corretos", "percentual_acerto", "revisao",
       ];
       linhas = sessoes.map((s) => [
-        s.participant.code,
+        idPesquisa(s.participant.id),
         s.participant.language,
         String(s.participant.age),
         String(s.participant.selfLevel),
@@ -59,7 +60,7 @@ export async function GET(req: Request) {
       });
       cabecalho = ["codigo", "idioma", "licao", "ml1_utilidade", "ml2_clareza", "ml3_dificuldade", "ml4_realismo", "tempo_min"];
       linhas = micros.map((m) => [
-        m.participant.code,
+        idPesquisa(m.participant.id),
         m.participant.language,
         String(m.lessonNumber),
         String(m.ml1),
@@ -84,7 +85,7 @@ export async function GET(req: Request) {
         "qa1", "qa2", "qa3",
       ];
       linhas = finais.map((f) => [
-        f.participant.code,
+        idPesquisa(f.participant.id),
         f.participant.language,
         String(f.participant.age),
         String(f.participant.selfLevel),
@@ -100,11 +101,12 @@ export async function GET(req: Request) {
       return new Response("Tipo inválido (metricas | micro | final).", { status: 400 });
     }
 
-    const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
+    const esc = celulaCSV;
     const csv = [cabecalho.map(esc).join(","), ...linhas.map((l) => l.map(esc).join(","))].join("\n");
 
     return new Response("\uFEFF" + csv, {
       headers: {
+        "Cache-Control": "private, no-store",
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="sabia_${tipo}.csv"`,
       },

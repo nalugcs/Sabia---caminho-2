@@ -36,9 +36,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // persiste a mensagem do aluno
-    await db.chatMessage.create({ data: { sessionId, role: "ALUNO", content } });
-
     const historico = await db.chatMessage.findMany({
       where: { sessionId },
       orderBy: { createdAt: "asc" },
@@ -60,29 +57,23 @@ export async function POST(req: Request) {
     );
     const { exibicao, nota } = extrairNotaOculta(texto);
 
-    const msg = await db.chatMessage.create({
-      data: {
-        sessionId,
-        role: "PROFESSORA",
-        content: exibicao,
-        nota,
-        provider: provedor,
-        latencyMs,
-      },
-    });
-
-    // métricas por interação: uma nota por mensagem do aluno
+    // O par de mensagens e as métricas pertencem ao mesmo turno.
     const acertou = nota != null && nota >= 7 ? 1 : 0;
-    await db.lessonSession.update({
-      where: { id: sessionId },
-      data: {
-        interactionCount: { increment: 1 },
-        correctCount: { increment: acertou },
-        provider: provedor,
-      },
+    const msg = await db.$transaction(async tx => {
+      const ativa = await tx.lessonSession.updateMany({
+        where: { id: sessionId, status: "EM_ANDAMENTO", interactionCount: session.interactionCount },
+        data: { interactionCount: { increment: 1 }, correctCount: { increment: acertou }, provider: provedor }
+      });
+      if (!ativa.count) return null;
+      const agora = Date.now();
+      await tx.chatMessage.create({ data: { sessionId, role: "ALUNO", content, createdAt: new Date(agora) } });
+      return tx.chatMessage.create({ data: {
+        sessionId, role: "PROFESSORA", content: exibicao, nota, provider: provedor, latencyMs,
+        createdAt: new Date(agora + 1)
+      }});
     });
-
-    return NextResponse.json({ mensagem: formatarMensagem(msg), acertou });
+    if (!msg) return NextResponse.json({erro:"A conversa mudou. Retome a lição para ver as mensagens."},{status:409});
+    return NextResponse.json({ mensagem: formatarMensagem(msg), provedor, acertou });
   } catch (e) {
     console.error("[licao/mensagem]", e);
     return NextResponse.json({ erro: "Erro ao processar a resposta. Tente reenviar." }, { status: 500 });

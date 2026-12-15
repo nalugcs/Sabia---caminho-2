@@ -79,7 +79,8 @@ export const PIN_PESQUISADORA = process.env.RESEARCHER_PIN;
 
 export function gerarCodigoParticipante(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let s = "";
-  for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  // 32 símbolos, cinco bits por caractere. Códigos antigos permanecem válidos.
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  const s = Array.from(bytes, byte => chars[byte & 31]).join("");
   return `SAB-${s}`;
 }

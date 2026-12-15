@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Ensaio } from "./Ensaio";
+import { Pia } from "./Pia";
+import { useState, useRef, useLayoutEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,6 +17,7 @@ import { BotaoCopiar } from "./BotaoCopiar";
 import { BookOpen, CalendarCheck, ShieldCheck, Sparkles, Feather } from "lucide-react";
 
 interface Props {
+  offlinePronto: boolean;
   onRegistrado: (code: string) => void;
   onRecuperado: (estado: EstadoSessao) => void;
   onPesquisadora: () => void;
@@ -22,8 +25,17 @@ interface Props {
 
 type Etapa = "hero" | "tcle" | "registro" | "codigo" | "recuperar";
 
-export function Landing({ onRegistrado, onRecuperado, onPesquisadora }: Props) {
+export function Landing({ offlinePronto, onRegistrado, onRecuperado, onPesquisadora }: Props) {
   const [etapa, setEtapa] = useState<Etapa>("hero");
+
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const anterior = useRef(etapa);
+  useLayoutEffect(() => {
+    if (anterior.current === etapa) return;
+    anterior.current = etapa;
+    window.scrollTo(0, 0);
+    titulo.current?.focus({ preventScroll: true });
+  }, [etapa]);
 
   // TCLE + registro
   const [tceOk, setTceOk] = useState(false);
@@ -65,7 +77,7 @@ export function Landing({ onRegistrado, onRecuperado, onPesquisadora }: Props) {
       });
       onRecuperado(estado);
     } catch (e) {
-      toast({ title: "Código não encontrado", description: (e as Error).message, variant: "destructive" });
+      toast({ title: "Não foi possível recuperar o progresso", description: (e as Error).message, variant: "destructive" });
     } finally {
       setRecuperando(false);
     }
@@ -83,27 +95,32 @@ export function Landing({ onRegistrado, onRecuperado, onPesquisadora }: Props) {
     <div className="min-h-screen flex flex-col">
       {/* HERO */}
       {etapa === "hero" && (
-        <div className="bg-verde text-creme">
-          <div className="mx-auto max-w-5xl px-6 pt-10 pb-14 sm:pt-16 sm:pb-20">
+        <header className="bg-verde text-creme">
+          <div className="mx-auto max-w-5xl px-6 pt-6 pb-12 sm:pt-10 sm:pb-16">
             <div className="flex items-center justify-center gap-3">
               <img src="/marca/sabia-simbolo-negative.svg" alt="Símbolo Sabiá" className="w-14 h-14" width={56} height={56} />
               <img src="/marca/sabia-wordmark-creme.svg" alt="Sabiá" className="h-12" width={180} height={48} />
             </div>
-            <h1 className="fonte-marca text-center mt-10 text-4xl sm:text-5xl font-semibold leading-tight">
-              Toda voz se aprende.
+            <h1 tabIndex={-1} ref={titulo} className="fonte-marca text-center mt-5 text-4xl sm:text-5xl font-semibold leading-tight">
+              Travou? A conversa continua.
             </h1>
-            <p className="mx-auto mt-6 max-w-2xl text-center text-creme/80 text-base sm:text-lg leading-relaxed">
-              O Sabiá é um aplicativo de prática conversacional personalizada por machine
-              learning. Você conversa por escrito com uma professora de IA que corrige,
-              explica e adapta as lições ao seu perfil — em português, aprendendo inglês,
-              espanhol ou francês.
+            <p className="mx-auto mt-4 max-w-xl text-center text-creme/90 sm:text-lg">
+              Aprenda a pedir que repitam, corrigir uma troca ou combinar outro horário em inglês, espanhol e francês.
             </p>
-
-            <div className="mt-10 grid gap-4 sm:grid-cols-3">
+            <div className="mx-auto max-w-sm mt-5">
+              <Pia destaque fala="Vamos ensaiar? Você pode escrever ou falar, sem cadastro." dica="Toque em Ensaiar e escolha uma situação que você vai viver em breve."/>
+              <div className="text-center mt-5"><Ensaio/>
+                <a href="/ensaio.html" className="mt-3 block text-creme underline underline-offset-4 py-2 font-semibold">Abrir desafios e agenda de revisão</a>
+                <p className="text-sm text-creme/90">A prática livre não conta para as lições da pesquisa.</p>
+                {offlinePronto && <p className="mt-3 text-sm text-creme/90">Ensaio disponível offline neste navegador</p>}
+              </div>
+            </div>
+            <h2 className="fonte-marca text-center mt-10 text-2xl">Participe da pesquisa Sabiá</h2>
+            <div className="mt-4 grid gap-4 sm:grid-cols-3">
               {[
                 { icone: BookOpen, titulo: "Trilha de 10 lições", texto: "5 encontros de 2 lições, ~20–30 min cada, no seu ritmo." },
-                { icone: Sparkles, titulo: "Professora-IA adaptativa", texto: "Correções gentis, notas de 0 a 10 e exercícios sob medida." },
-                { icone: CalendarCheck, titulo: "Questionários rápidos", texto: "5 pergatinhas ao fim de cada lição e um questionário final." },
+                { icone: Sparkles, titulo: "Professora-IA adaptativa", texto: "Pratique com IA ou siga uma conversa guiada sem nota." },
+                { icone: CalendarCheck, titulo: "Questionários rápidos", texto: "5 perguntas ao fim de cada lição e um questionário final." },
               ].map((c) => (
                 <div key={c.titulo} className="rounded-xl border border-creme/15 bg-verde-d/40 p-4">
                   <c.icone className="w-5 h-5 text-amarelo" aria-hidden />
@@ -117,9 +134,9 @@ export function Landing({ onRegistrado, onRecuperado, onPesquisadora }: Props) {
               <Button
                 size="lg"
                 onClick={() => setEtapa("tcle")}
-                className="bg-ruivo hover:bg-ruivo/90 text-creme rounded-full px-8 h-12 text-base"
+                className="bg-[#a43e20] hover:bg-[#89351c] text-creme rounded-full px-8 h-12 text-base"
               >
-                Quero participar
+                Participar da pesquisa
               </Button>
               <Button
                 size="lg"
@@ -133,10 +150,10 @@ export function Landing({ onRegistrado, onRecuperado, onPesquisadora }: Props) {
 
             <p className="mt-8 flex items-center justify-center gap-2 text-xs text-creme/60">
               <ShieldCheck className="w-3.5 h-3.5" aria-hidden />
-              Pesquisa aprovada com adulto (18+). Dados tratados conforme LGPD e identificados por código.
+              Pesquisa para maiores de 18 anos. Leia o termo de consentimento antes de participar.
             </p>
           </div>
-        </div>
+        </header>
       )}
 
       {/* CONTEÚDO / FLUXOS */}
@@ -155,9 +172,9 @@ export function Landing({ onRegistrado, onRecuperado, onPesquisadora }: Props) {
                   10 lições divididas em 5 encontros.
                 </p>
                 <p>
-                  Em cada lição você conversa por escrito com a professora-IA, que corrige seus
-                  erros com explicações simples, atribui notas de 0 a 10 e propõe exercícios
-                  adequados ao seu nível. O aplicativo registra, de forma pseudonimizada, o seu
+                  Você pode conversar por escrito ou praticar com exercícios. A professora com IA
+                  pode corrigir respostas e dar notas de 0 a 10. Se a IA estiver indisponível,
+                  a conversa continua com perguntas guiadas, sem nota. O aplicativo registra, de forma pseudonimizada, o seu
                   desempenho (notas, acertos, tempo e dicas) e a sua percepção ao longo da trilha.
                 </p>
                 <p>
@@ -168,7 +185,7 @@ export function Landing({ onRegistrado, onRecuperado, onPesquisadora }: Props) {
               </div>
               <div className="mt-6 rounded-xl bg-areia/70 border border-verde/15 p-5 text-sm leading-relaxed">
                 <div className="flex items-center gap-2 font-semibold">
-                  <Feather className="w-4 h-4 text-ruivo" aria-hidden />
+                  <Feather className="w-4 h-4 text-[#a43e20]" aria-hidden />
                   Pesquisadora
                 </div>
                 <p className="mt-1.5 text-tinta/80">
@@ -182,7 +199,7 @@ export function Landing({ onRegistrado, onRecuperado, onPesquisadora }: Props) {
           {etapa === "tcle" && (
             <Card>
               <CardContent className="p-6 sm:p-8">
-                <h2 className="fonte-marca text-2xl font-semibold">Termo de Consentimento</h2>
+                <h1 tabIndex={-1} ref={titulo} className="fonte-marca text-2xl font-semibold">Termo de Consentimento</h1>
                 <div className="mt-4 space-y-3 text-[15px] leading-relaxed text-tinta/85">
                   <p>Ao participar desta pesquisa, você concorda que:</p>
                   <ul className="list-disc pl-5 space-y-1.5">
@@ -198,13 +215,12 @@ export function Landing({ onRegistrado, onRecuperado, onPesquisadora }: Props) {
                     checked={tceOk}
                     onCheckedChange={(v) => setTceOk(v === true)}
                     className="mt-0.5"
-                    aria-label="Aceito o Termo de Consentimento"
                   />
                   <span className="text-[15px] leading-snug">
                     <b>Li e aceito</b> os termos acima e autorizo minha participação na pesquisa.
                   </span>
                 </label>
-                <div className="mt-6 flex gap-3">
+                <div className="mt-6 flex flex-wrap gap-3">
                   <Button variant="outline" onClick={() => setEtapa("hero")}>Voltar</Button>
                   <Button
                     disabled={!tceOk}
@@ -221,7 +237,7 @@ export function Landing({ onRegistrado, onRecuperado, onPesquisadora }: Props) {
           {etapa === "registro" && (
             <Card>
               <CardContent className="p-6 sm:p-8">
-                <h2 className="fonte-marca text-2xl font-semibold">Cadastro do participante</h2>
+                <h1 tabIndex={-1} ref={titulo} className="fonte-marca text-2xl font-semibold">Cadastro do participante</h1>
                 <p className="mt-2 text-sm text-muted-foreground">
                   Campos mínimos para o estudo — nada além disso.
                 </p>
@@ -255,8 +271,8 @@ export function Landing({ onRegistrado, onRecuperado, onPesquisadora }: Props) {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label>Qual idioma você quer praticar?</Label>
-                    <RadioGroup value={idioma} onValueChange={setIdioma} className="grid gap-3 sm:grid-cols-3">
+                    <span id="escolha-idioma" className="text-sm font-medium">Qual idioma você quer praticar?</span>
+                    <RadioGroup aria-labelledby="escolha-idioma" value={idioma} onValueChange={setIdioma} className="grid gap-3 sm:grid-cols-3">
                       {IDIOMAS.map((i) => (
                         <label key={i} className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-white px-4 py-3 has-[button[data-state=checked]]:border-verde has-[button[data-state=checked]]:bg-areia/50">
                           <RadioGroupItem value={i} />
@@ -269,12 +285,12 @@ export function Landing({ onRegistrado, onRecuperado, onPesquisadora }: Props) {
                     </p>
                   </div>
                 </div>
-                <div className="mt-7 flex gap-3">
+                <div className="mt-7 flex flex-wrap gap-3">
                   <Button variant="outline" onClick={() => setEtapa("tcle")}>Voltar</Button>
                   <Button
                     disabled={!formularioValido || enviando}
                     onClick={registrar}
-                    className="bg-ruivo hover:bg-ruivo/90 text-creme"
+                    className="bg-[#a43e20] hover:bg-[#89351c] text-creme"
                   >
                     {enviando ? "Registrando..." : "Criar meu código"}
                   </Button>
@@ -286,21 +302,17 @@ export function Landing({ onRegistrado, onRecuperado, onPesquisadora }: Props) {
           {etapa === "codigo" && (
             <Card className="border-verde/30">
               <CardContent className="p-6 sm:p-8 text-center">
-                <h2 className="fonte-marca text-2xl font-semibold">Bem-vinda(o) à pesquisa!</h2>
+                <h1 tabIndex={-1} ref={titulo} className="fonte-marca text-2xl font-semibold">Bem-vinda(o) à pesquisa!</h1>
                 <p className="mt-2 text-[15px] text-tinta/80">
                   Guarde seu <b>código de participante</b>. Ele recupera seu progresso em
-                  qualquer dispositivo, pelo mesmo link.
+                  qualquer dispositivo, pelo mesmo link. Quem tiver esse código poderá acessar sua trilha. Guarde-o só para você.
                 </p>
-                <div className="mt-6 mx-auto w-fit rounded-2xl border-2 border-dashed border-ruivo/60 bg-areia/60 px-10 py-6">
+                <div className="mt-6 mx-auto w-fit rounded-2xl border-2 border-dashed border-ruivo/60 bg-areia/60 px-2 sm:px-10 py-6">
                   <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">Seu código</div>
-                  <div className="font-mono text-3xl sm:text-4xl font-bold tracking-wide mt-1 text-verde">{codigoGerado}</div>
+                  <div className="font-mono select-all break-all text-lg sm:text-2xl font-bold tracking-wide mt-1 text-verde">{codigoGerado}</div>
                 </div>
                 <div className="mt-4 flex justify-center">
-                  <BotaoCopiar
-                    valor={codigoGerado}
-                    texto={`Meu código no Sabiá: ${codigoGerado} — app de prática de idiomas da pesquisa (MBA USP/Esalq).`}
-                    rotulo="Copiar código"
-                  />
+                  <BotaoCopiar valor={codigoGerado} mostrar />
                 </div>
                 <Button
                   size="lg"
@@ -317,27 +329,30 @@ export function Landing({ onRegistrado, onRecuperado, onPesquisadora }: Props) {
           {etapa === "recuperar" && (
             <Card>
               <CardContent className="p-6 sm:p-8">
-                <h2 className="fonte-marca text-2xl font-semibold">Recuperar progresso</h2>
+                <h1 tabIndex={-1} ref={titulo} className="fonte-marca text-2xl font-semibold">Recuperar progresso</h1>
                 <p className="mt-2 text-[15px] text-tinta/80">
-                  Digite o código que você recebeu ao se cadastrar (ex.: SAB-K7QP).
+                  Digite o código completo do cadastro, incluindo SAB-. Códigos antigos mais curtos também funcionam.
                 </p>
-                <div className="mt-5 flex flex-col sm:flex-row gap-3">
+                <form className="mt-5 flex flex-col sm:flex-row gap-3" onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!recuperando && codigoDigitado.trim().length >= 4) void recuperar();
+                }}>
                   <Input
                     value={codigoDigitado}
                     onChange={(e) => setCodigoDigitado(e.target.value.toUpperCase())}
-                    placeholder="SAB-XXXX"
-                    className="font-mono text-lg tracking-widest h-12"
+                    placeholder="SAB-XXXXXXXXXXXX" autoComplete="off" spellCheck={false}
+                    className="font-mono text-base tracking-wide h-12"
                     aria-label="Código de participante"
                   />
                   <Button
                     disabled={codigoDigitado.trim().length < 4 || recuperando}
-                    onClick={recuperar}
+                    type="submit"
                     className="h-12 bg-verde hover:bg-verde/90 text-creme"
                   >
                     {recuperando ? "Buscando..." : "Entrar"}
                   </Button>
-                </div>
-                <Button variant="link" className="mt-4 px-0 text-ruivo" onClick={() => setEtapa("hero")}>
+                </form>
+                <Button variant="link" className="mt-4 px-0 text-[#a43e20]" onClick={() => setEtapa("hero")}>
                   ← Voltar ao início
                 </Button>
               </CardContent>
@@ -358,7 +373,7 @@ export function Landing({ onRegistrado, onRecuperado, onPesquisadora }: Props) {
             <button
               type="button"
               onClick={onPesquisadora}
-              className="text-creme/50 hover:text-creme underline underline-offset-2 transition-colors"
+              className="text-creme/80 hover:text-creme underline underline-offset-2 transition-colors"
             >
               Área da pesquisadora
             </button>

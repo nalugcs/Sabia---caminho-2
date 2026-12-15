@@ -1,63 +1,61 @@
-// Semáforo de concorrência + retry com backoff exponencial.
-// Aprendizado do orquestrador: limite de 2 chamadas simultâneas ao SDK,
-// com timeout e backoff 1s → 4s.
-
+// A fila expira antes de consumir o tempo reservado ao atendimento local.
 export class Semaphoro {
-  private permits: number;
-  private queue: (() => void)[] = [];
+  private fila = new Set<() => void>();
+  constructor(
+    private vagas = 2,
+    private limiteFila = 20,
+  ) {}
 
-  constructor(permits = 2) {
-    this.permits = permits;
-  }
-
-  async acquire(): Promise<() => void> {
-    if (this.permits > 0) {
-      this.permits--;
-      return () => this.release();
+  async acquire(esperaMs: number): Promise<(() => void) | null> {
+    if (this.vagas > 0) {
+      this.vagas--;
+      return this.liberador();
     }
+    if (this.fila.size >= this.limiteFila) return null;
     return new Promise((resolve) => {
-      this.queue.push(() => {
-        this.permits--;
-        resolve(() => this.release());
-      });
+      const receber = () => {
+        clearTimeout(timer);
+        resolve(this.liberador());
+      };
+      const timer = setTimeout(() => {
+        this.fila.delete(receber);
+        resolve(null);
+      }, esperaMs);
+      this.fila.add(receber);
     });
   }
 
-  private release() {
-    this.permits++;
-    const next = this.queue.shift();
-    if (next) next();
+  private liberador() {
+    let liberada = false;
+    return () => {
+      if (liberada) return;
+      liberada = true;
+      const proxima = this.fila.values().next().value;
+      if (proxima) {
+        this.fila.delete(proxima);
+        proxima();
+      } else this.vagas++;
+    };
   }
 }
 
-export function dormir(ms: number): Promise<void> {
-  return new Promise((r) => setTimeout(r, ms));
-}
-
-const BACKOFFS = [1000, 4000];
-
-export async function comRetry<T>(
-  fn: () => Promise<T>,
-  onTentativaFalha?: (erro: unknown, tentativa: number) => void
+export class PrazoExcedido extends Error {}
+export async function comTimeout<T>(
+  fn: (signal: AbortSignal) => Promise<T>,
+  ms: number,
 ): Promise<T> {
-  let ultimoErro: unknown;
-  for (let tentativa = 0; tentativa <= BACKOFFS.length; tentativa++) {
-    try {
-      return await fn();
-    } catch (e) {
-      ultimoErro = e;
-      onTentativaFalha?.(e, tentativa + 1);
-      if (tentativa < BACKOFFS.length) await dormir(BACKOFFS[tentativa]);
-    }
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const prazo = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        const erro = new PrazoExcedido("Prazo excedido");
+        reject(erro);
+        controller.abort(erro);
+      }, ms);
+    });
+    return await Promise.race([fn(controller.signal), prazo]);
+  } finally {
+    clearTimeout(timer);
   }
-  throw ultimoErro;
-}
-
-export function comTimeout<T>(promessa: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([
-    promessa,
-    new Promise<T>((_, reject) =>
-      setTimeout(() => reject(new Error(`Timeout de ${ms}ms`)), ms)
-    ),
-  ]);
 }

@@ -25,11 +25,11 @@ export function extrairNotaOculta(texto: string): { exibicao: string; nota: numb
   const m = texto.match(/\n?\[NOTA\s*:\s*([^\]]*)\]\s*$/i);
   if (!m) return { exibicao: limparMarkdown(texto).trim(), nota: null };
   const brutoNota = m[1].trim();
-  const mNum = brutoNota.match(/^(\d{1,2}(?:[.,]\d+)?)\s*\/?\s*(?:10)?$/);
+  const mNum = brutoNota.match(/^(\d{1,2}(?:[.,]\d+)?)(?:\s*\/\s*10)?$/);
   let nota: number | null = null;
   if (mNum) {
     nota = parseFloat(mNum[1].replace(",", "."));
-    if (nota > 10) nota = 10;
+    if (nota > 10) nota = null;
   }
   const exibicao = limparMarkdown(texto.replace(m[0], "")).trim();
   return { exibicao, nota };
@@ -100,7 +100,7 @@ export function parseFeedback(textoBruto: string): FeedbackEstruturado {
     const m = notaTxt.match(/(\d{1,2})([.,]\d+)?/);
     if (m) {
       nota = parseFloat(`${m[1]}${m[2] ? "." + m[2].replace(",", ".") : ""}`);
-      if (nota > 10) nota = 10;
+      if (nota > 10) nota = null;
     }
   }
 

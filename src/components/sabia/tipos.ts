@@ -86,12 +86,12 @@ export interface MetricasSessao {
   acertos: number;
   erros: number;
   percentual: number;
-  notaMedia: number;
+  notaMedia: number | null;
   interacoes: number;
 }
 
 export interface ResultadoEncerrar {
-  score: number;
+  score: number | null;
   metricas: MetricasSessao;
   incompletas: number;
   dicas: number;

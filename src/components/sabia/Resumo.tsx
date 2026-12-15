@@ -1,5 +1,6 @@
 "use client";
 
+import { Pia } from "./Pia";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -114,6 +115,7 @@ export function Resumo({
       </header>
 
       <main className="mx-auto max-w-2xl px-6 py-8 space-y-6">
+<Pia feliz fala="Que frase você quer levar desta lição?" dica="Tente escrevê-la de memória e troque um detalhe para criar uma nova situação."/>
         {/* MÉTRICAS EXATAS — refletem exatamente as respostas realizadas */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {eExercicios ? (
@@ -131,7 +133,7 @@ export function Resumo({
           ) : (
             <>
               <CardMetrica icone={TrendingUp} rotulo="Interações" valor={String(m.interacoes)} />
-              <CardMetrica icone={Star} rotulo="Nota média" valor={`${m.notaMedia.toFixed(1)}/10`} />
+              <CardMetrica icone={Star} rotulo="Nota média" valor={m.notaMedia == null ? "Sem avaliação" : `${m.notaMedia.toFixed(1)}/10`} />
               <CardMetrica icone={Timer} rotulo="Tempo em tela" valor={formatarTempo(resultado.tempoSec)} />
               <CardMetrica icone={Lightbulb} rotulo="Dicas usadas" valor={String(resultado.dicas)} />
             </>
@@ -325,8 +327,7 @@ export function Resumo({
             <ArrowRight className="w-4 h-4 ml-1" aria-hidden />
           </Button>
           <div className="flex items-center gap-2 text-xs text-tinta/60">
-            <span className="font-mono">{codigo}</span>
-            <BotaoCopiar valor={codigo} texto={`Meu código no Sabiá: ${codigo}`} rotulo="Copiar código" />
+            <BotaoCopiar valor={codigo} />
           </div>
         </div>
       </main>

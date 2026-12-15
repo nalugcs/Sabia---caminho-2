@@ -1,5 +1,6 @@
 "use client";
 
+import { Pia } from "./Pia";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -23,11 +24,12 @@ interface Props {
   codigo: string;
   lessonNumber: number;
   mode: string;
-  onEncerrada: (r: ResultadoEncerrar, sessionId: string) => void;
+  onEncerrada: (r: ResultadoEncerrar, sessionId: string, modo: string) => void;
   onVoltar: () => void;
 }
 
-export function Licao({ codigo, lessonNumber, mode, onEncerrada, onVoltar }: Props) {
+export function Licao({ codigo, lessonNumber, mode: solicitado, onEncerrada, onVoltar }: Props) {
+  const [mode, definirModo] = useState(solicitado);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [licao, setLicao] = useState<DadosLicao | null>(null);
   const [mensagens, setMensagens] = useState<Mensagem[]>([]);
@@ -55,6 +57,7 @@ export function Licao({ codigo, lessonNumber, mode, onEncerrada, onVoltar }: Pro
           lessonNumber,
           mode,
         });
+        definirModo(r.modo);
         setSessionId(r.sessionId);
         setLicao(r.licao);
         setMensagens(r.mensagens);
@@ -94,14 +97,15 @@ export function Licao({ codigo, lessonNumber, mode, onEncerrada, onVoltar }: Pro
     setMensagens((m) => [...m, otimista]);
     setPensando(true);
     try {
-      const r = await chamarAPI<{ mensagem: Mensagem }>("/api/licao/mensagem", {
+      const r = await chamarAPI<{ mensagem: Mensagem; provedor: string }>("/api/licao/mensagem", {
         sessionId,
         content: texto,
       });
       setMensagens((m) => [...m, r.mensagem]);
-      setProvedor(r.mensagem ? undefined : undefined);
+      setProvedor(r.provedor);
     } catch (e) {
       toast({ title: "A professora não conseguiu responder", description: (e as Error).message + " — tente reenviar.", variant: "destructive" });
+      setMensagens(m=>m.filter(item=>item.id!==otimista.id));
       setResposta(texto);
     } finally {
       setPensando(false);
@@ -112,7 +116,8 @@ export function Licao({ codigo, lessonNumber, mode, onEncerrada, onVoltar }: Pro
     if (!sessionId || pensando) return;
     setPensando(true);
     try {
-      const r = await chamarAPI<{ mensagem: Mensagem }>("/api/licao/dica", { sessionId });
+      const r = await chamarAPI<{ mensagem: Mensagem; provedor: string }>("/api/licao/dica", { sessionId });
+      setProvedor(r.provedor);
       setMensagens((m) => [...m, { ...r.mensagem, correcao: undefined }]);
     } catch (e) {
       toast({ title: "Erro ao pedir dica", description: (e as Error).message, variant: "destructive" });
@@ -126,7 +131,7 @@ export function Licao({ codigo, lessonNumber, mode, onEncerrada, onVoltar }: Pro
     setEncerrando(true);
     try {
       const r = await chamarAPI<ResultadoEncerrar>("/api/licao/encerrar", { sessionId });
-      onEncerrada(r, sessionId);
+      onEncerrada(r, sessionId, mode);
     } catch (e) {
       toast({ title: "Erro ao encerrar", description: (e as Error).message, variant: "destructive" });
     } finally {
@@ -177,15 +182,15 @@ export function Licao({ codigo, lessonNumber, mode, onEncerrada, onVoltar }: Pro
                 <Clock className="w-3.5 h-3.5" aria-hidden />
                 {formatarTempo(segundos)}
               </span>
-              <Button
+              {eConversa && <Button
                 size="sm"
                 onClick={encerrar}
-                disabled={encerrando || (eConversa ? mensagens.length === 0 : false)}
+                disabled={encerrando || pensando || !mensagens.some(m => m.role === "ALUNO")}
                 className="bg-ruivo hover:bg-ruivo/90 text-creme h-8"
               >
                 {encerrando ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <StopCircle className="w-4 h-4" aria-hidden />}
                 Encerrar
-              </Button>
+              </Button>}
             </div>
           </div>
           {licao && (
@@ -207,7 +212,7 @@ export function Licao({ codigo, lessonNumber, mode, onEncerrada, onVoltar }: Pro
         <div className="bg-amarelo/20 text-tinta text-xs px-4 py-2 flex items-center gap-2 border-b border-amarelo/40">
           <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden />
           <span>
-            A IA ao vivo não respondeu agora — a atividade segue com o gerador local do Sabiá (conteúdo da lição, sem IA).
+            {eConversa ? "Prática guiada local. A Pia sugere exemplos do tema. As respostas locais não recebem nota." : "Atividade local com correção por gabarito. Outras formulações podem não ser reconhecidas."}
           </span>
         </div>
       )}
@@ -216,6 +221,7 @@ export function Licao({ codigo, lessonNumber, mode, onEncerrada, onVoltar }: Pro
       {eConversa && (
         <>
           <main className="flex-1 mx-auto w-full max-w-2xl px-4 sm:px-6 py-5">
+<Pia fala={pensando?"Estou acompanhando…":mensagens.length>2?"Experimente fazer uma pergunta de volta.":"Comece com uma frase curta."} dica="Se faltar uma palavra, descreva para que serve ou peça ajuda em português."/>
             <ScrollArea className="h-full">
               <div className="space-y-4 pb-4">
                 {mensagens.map((m) =>

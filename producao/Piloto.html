@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="pt-BR">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'"
+  /><title>Sabiá · Observação do piloto</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      max-width: 980px;
+      background: #f8f5eb;
+      color: #15392d;
+      font: 16px/1.5 system-ui;
+      padding: 16px;
+    }
+    header,
+    section {
+      border-radius: 22px;
+      padding: clamp(16px, 4vw, 32px);
+      margin-bottom: 18px;
+      background: white;
+    }
+    header {
+      background: #15392d;
+      color: white;
+    }
+    h1,
+    h2 {
+      font: 600 clamp(26px, 5vw, 42px)/1.1 Georgia;
+      margin: 8px 0 16px;
+    }
+    h2 {
+      font-size: 28px;
+    }
+    header b {
+      color: #ffdc89;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      max-width: 100%;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid #708478;
+      color: inherit;
+      background: white;
+    }
+    button {
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary {
+      background: #ffdc89;
+      border-color: #ffdc89;
+    }
+    label {
+      display: grid;
+      gap: 5px;
+      font-weight: 500;
+      min-width: 0;
+    }
+    fieldset {
+      border: 0;
+      border-top: 1px solid #cedad2;
+      margin: 20px 0;
+      padding: 12px 0;
+      min-width: 0;
+    }
+    legend {
+      font-weight: 700;
+      padding-right: 12px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+      gap: 14px;
+      margin: 10px 0;
+    }
+    aside {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 12px 0;
+    }
+    article {
+      padding: 15px;
+      background: #f8f5eb;
+      border-radius: 12px;
+      overflow-wrap: anywhere;
+    }
+    strong {
+      font-size: 22px;
+      display: block;
+    }
+    #msg {
+      color: #8a381a;
+      font-weight: 600;
+    }
+    small {
+      font-size: 14px;
+    }
+    input[type="file"] {
+      width: 100%;
+    }
+    @media print {
+      .tools,
+      button,
+      header p {
+        display: none;
+      }
+      body,
+      header {
+        background: white;
+        color: black;
+      }
+      article {
+        break-inside: avoid;
+      }
+    }
+  </style>
+  <header>
+    <b>SABIÁ　/　PROFESSORES</b>
+    <h1>O que ficou da prática?</h1>
+    <p>
+      Registre a primeira tentativa em cada cena. Use somente com consentimento.
+      Não inclua nomes, códigos de acesso, gravações ou respostas.
+    </p>
+  </header>
+  <main>
+    <section class="tools">
+      <h2>Encontro</h2>
+      <p>
+        A ficha fica na memória desta aba. Baixe uma cópia antes de fechar e
+        abra a última cópia para continuar. Guarde o arquivo em local restrito.
+      </p>
+      <label
+        >Abrir cópia do piloto<input id="file" type="file" accept=".json"
+      /></label>
+      <div class="grid">
+        <label>Participante<select id="who"></select></label
+        ><label
+          >Encontro<select id="visit">
+            <option>Início</option>
+            <option>24 horas</option>
+            <option>14 dias</option>
+          </select></label
+        >
+      </div>
+      <div class="grid" id="profile">
+        <label
+          >Idioma<select id="lang">
+            <option>Inglês</option>
+            <option>Espanhol</option>
+            <option>Francês</option>
+          </select></label
+        ><label
+          >Modalidade<select id="mode">
+            <option>Oral</option>
+            <option>Escrita</option>
+          </select></label
+        ><label
+          >Grupo<select id="group">
+            <option>1</option>
+            <option>2</option>
+            <option>3</option>
+          </select></label
+        >
+      </div>
+      <strong id="series"></strong>
+      <label id="delay"
+        >Horas desde o início<input
+          id="hours"
+          type="number"
+          min="0.01"
+          max="8760"
+          step="any"
+      /></label>
+      <div id="rows"></div>
+      <aside>
+        <button class="primary" id="save">Registrar encontro</button
+        ><button id="absent">Registrar ausência</button
+        ><button id="remove">Excluir participante</button>
+      </aside>
+      <p role="status" id="msg"></p>
+      <aside>
+        <button id="download">Baixar cópia</button
+        ><button id="print">Imprimir resultados</button>
+      </aside>
+    </section>
+    <section>
+      <h2>Resultados do piloto</h2>
+      <p>
+        Um retorno sem registro fica pendente até confirmar presença ou
+        ausência. A taxa de independência inclui ajudas, erros e pulos no total.
+        Falhas técnicas ficam de fora.
+      </p>
+      <div id="report"></div>
+      <small
+        >Os pares comparam a mesma pessoa e habilidade no início e no dia 14.
+        Excluem falhas técnicas e cenas vistas antes em qualquer um dos dois
+        encontros. As séries podem ter dificuldades diferentes. Os resultados
+        não demonstram causalidade.</small
+      >
+    </section>
+  </main>
+  <script>
+    "use strict";
+    const el = (id) => document.getElementById(id),
+      idx = (id) => el(id).selectedIndex,
+      val = (id) => el(id).value;
+    const skills = [
+      "Pedir repetição",
+      "Corrigir a troca",
+      "Negociar uma alternativa",
+    ];
+    const labels = ["Início", "24 horas", "14 dias"];
+    let data = [],
+      dirty = false;
+    function field(parent, name, caption, choices) {
+      const l = document.createElement("label"),
+        s = document.createElement("select");
+      l.textContent = caption;
+      s.id = name;
+      for (const [v, t] of choices) s.add(new Option(t, v));
+      l.append(s);
+      parent.append(l);
+    }
+    skills.forEach((t, i) => {
+      const f = document.createElement("fieldset"),
+        l = document.createElement("legend");
+      l.textContent = t;
+      f.append(l);
+      el("rows").append(f);
+      const g = document.createElement("div");
+      g.className = "grid";
+      f.append(g);
+      field(g, "o" + i, "Observador", [
+        ["", "Escolha"],
+        ["I", "Independente"],
+        ["A", "Com ajuda"],
+        ["D", "Não comunicou"],
+        ["P", "Pulou"],
+        ["T", "Falha técnica"],
+      ]);
+      field(g, "a" + i, "Aluno", [
+        ["-", "Sem registro"],
+        ["S", "Conseguiu"],
+        ["N", "Quer praticar mais"],
+      ]);
+      field(g, "v" + i, "Já viu a cena?", [
+        ["?", "Não verificado"],
+        ["N", "Não"],
+        ["S", "Sim"],
+      ]);
+    });
+    function check(arr) {
+      if (!Array.isArray(arr) || arr.length > 1000) throw Error();
+      const ids = new Set();
+      return arr.map((p) => {
+        if (
+          typeof p.id !== "string" ||
+          !/^P-[0-9A-F]{8}$/.test(p.id) ||
+          ids.has(p.id) ||
+          ![0, 1, 2].includes(p.l) ||
+          ![0, 1].includes(p.m) ||
+          ![0, 1, 2].includes(p.g) ||
+          !Array.isArray(p.visits) ||
+          p.visits.length !== 3 ||
+          !p.visits[0]
+        )
+          throw Error();
+        ids.add(p.id);
+        const visits = p.visits.map((v, j) => {
+          if (v === null) return null;
+          if (j && v === false) return false;
+          if (
+            !Number.isFinite(v.h) ||
+            v.h > 8760 ||
+            (j ? v.h <= 0 : v.h !== 0) ||
+            !Array.isArray(v.items) ||
+            v.items.length !== 3 ||
+            v.items.some(
+              (x) => typeof x !== "string" || !/^[IADPT][SN-][SN?]$/.test(x),
+            )
+          )
+            throw Error();
+          return { h: v.h, items: v.items };
+        });
+        if (visits[1] && visits[2] && visits[1].h >= visits[2].h) throw Error();
+        return { id: p.id, l: p.l, m: p.m, g: p.g, visits };
+      });
+    }
+    function rate(i, n) {
+      return n
+        ? i + " de " + n + " (" + Math.round((100 * i) / n) + "%)"
+        : "Sem observações válidas";
+    }
+    function report() {
+      const box = el("report");
+      box.replaceChildren();
+      function panel(parent, title, text) {
+        const a = document.createElement("article"),
+          s = document.createElement("strong");
+        s.textContent = title;
+        a.append(s, text);
+        parent.append(a);
+      }
+      const grid = document.createElement("div");
+      grid.className = "grid";
+      box.append(grid);
+      labels.forEach((label, j) => {
+        const faltas = data.filter((p) => p.visits[j] === false).length;
+        const vs = data.map((p) => p.visits[j]).filter(Boolean),
+          all = vs.flatMap((v) => v.items),
+          valid = all.filter((x) => x[0] !== "T"),
+          self = valid.filter((x) => x[1] !== "-");
+        const diff = self.filter(
+          (x) => (x[0] === "I") !== (x[1] === "S"),
+        ).length;
+        panel(
+          grid,
+          label,
+          vs.length +
+            " de " +
+            data.length +
+            " presentes. Ausências · " +
+            faltas +
+            ". Pendentes · " +
+            (data.length - faltas - vs.length) +
+            ". Independência · " +
+            rate(valid.filter((x) => x[0] === "I").length, valid.length) +
+            ". Falhas técnicas · " +
+            (all.length - valid.length) +
+            ". Divergências · " +
+            diff +
+            " de " +
+            self.length +
+            " avaliações comparáveis.",
+        );
+      });
+      for (let l = 0; l < 3; l++)
+        for (let m = 0; m < 2; m++) {
+          const people = data.filter((p) => p.l === l && p.m === m);
+          if (!people.length) continue;
+          const h = document.createElement("h3");
+          h.textContent =
+            el("lang").options[l].text +
+            " · " +
+            el("mode").options[m].text +
+            " · " +
+            people.length +
+            " participante(s)";
+          box.append(h);
+          const row = document.createElement("div");
+          row.className = "grid";
+          box.append(row);
+          skills.forEach((skill, i) => {
+            const pairs = people
+              .map((p) => [p.visits[0].items[i], p.visits[2]?.items?.[i]])
+              .filter((pair) =>
+                pair.every((x) => x && x[2] === "N" && x[0] !== "T"),
+              );
+            const n = (j) => pairs.filter((a) => a[j][0] === "I").length;
+            panel(
+              row,
+              skill,
+              pairs.length
+                ? "Início · " +
+                    n(0) +
+                    " de " +
+                    pairs.length +
+                    ". Dia 14 · " +
+                    n(1) +
+                    " de " +
+                    pairs.length +
+                    ". Sem par válido · " +
+                    (people.length - pairs.length) +
+                    "."
+                : "Sem pares válidos.",
+            );
+          });
+        }
+    }
+    function show() {
+      const p = data[idx("who") - 1];
+      el("remove").disabled = !p;
+      if (!p) el("visit").selectedIndex = 0;
+      el("visit").disabled = !p;
+      for (const [key, k] of [
+        ["lang", "l"],
+        ["mode", "m"],
+        ["group", "g"],
+      ]) {
+        el(key).disabled = !!p;
+        if (p) el(key).selectedIndex = p[k];
+      }
+      const j = idx("visit"),
+        v = p?.visits[j];
+      el("series").textContent = "Série " + "ABC"[(idx("group") + j) % 3];
+      el("absent").disabled = !j || v === false;
+      el("hours").value = v?.h ?? "";
+      el("delay").style.display = j ? "grid" : "none";
+      skills.forEach((_, i) =>
+        ["o", "a", "v"].forEach(
+          (k, n) => (el(k + i).value = v ? v.items[i][n] : ["", "-", "?"][n]),
+        ),
+      );
+      if (v === false) el("series").textContent += " · Ausência registrada";
+      el("save").textContent = v ? "Atualizar encontro" : "Registrar encontro";
+      el("msg").textContent = "";
+    }
+    function refresh(id) {
+      const w = el("who");
+      w.replaceChildren(new Option("Nova pessoa", ""));
+      data.forEach((p) => w.add(new Option(p.id, p.id)));
+      w.value = id || "";
+      el("group").selectedIndex = data.length % 3;
+      show();
+      report();
+    }
+    el("group").onchange = () =>
+      (el("series").textContent = "Série " + "ABC"[idx("group")]);
+    el("who").onchange = el("visit").onchange = show;
+    el("save").onclick = () => {
+      const j = idx("visit"),
+        arr = structuredClone(data);
+      let p = arr[idx("who") - 1];
+      if (!p) {
+        p = {
+          id:
+            "P-" +
+            crypto
+              .getRandomValues(new Uint32Array(1))[0]
+              .toString(16)
+              .toUpperCase()
+              .padStart(8, "0"),
+          l: idx("lang"),
+          m: idx("mode"),
+          g: idx("group"),
+          visits: [null, null, null],
+        };
+        arr.push(p);
+      }
+      const old = p.visits[j];
+      p.visits[j] = {
+        h: j ? Number(val("hours")) : 0,
+        items: skills.map((_, i) => val("o" + i) + val("a" + i) + val("v" + i)),
+      };
+      try {
+        const next = check(arr);
+        if (old !== null && !confirm("Substituir os dados deste encontro?"))
+          return;
+        data = next;
+      } catch {
+        el("msg").textContent =
+          "Confira as três avaliações e a ordem dos intervalos em horas.";
+        return;
+      }
+      dirty = true;
+      refresh(p.id);
+      el("msg").textContent =
+        p.id + " · Encontro registrado. Baixe uma cópia atualizada.";
+    };
+    el("absent").onclick = () => {
+      const p = data[idx("who") - 1],
+        j = idx("visit");
+      if (
+        !p ||
+        !j ||
+        !confirm(
+          "Registrar ausência e substituir qualquer registro deste encontro?",
+        )
+      )
+        return;
+      p.visits[j] = false;
+      dirty = true;
+      refresh(p.id);
+      el("msg").textContent = "Ausência registrada. Baixe a cópia atualizada.";
+    };
+    el("remove").onclick = () => {
+      if (
+        idx("who") > 0 &&
+        confirm("Excluir todos os encontros desta pessoa da memória?")
+      ) {
+        data.splice(idx("who") - 1, 1);
+        dirty = true;
+        refresh();
+        el("msg").textContent =
+          "Pessoa removida. Atualize a cópia e apague os arquivos antigos.";
+      }
+    };
+    el("download").onclick = () => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([JSON.stringify({ formato: "sabia-piloto-1", data })], {
+          type: "application/json",
+        }),
+      );
+      a.download = "Sabia-Piloto.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      dirty = false;
+    };
+    el("file").onchange = async () => {
+      const f = el("file").files[0];
+      el("file").value = "";
+      if (!f) return;
+      try {
+        if (f.size > 500000) throw Error();
+        const obj = JSON.parse(await f.text());
+        if (obj.formato !== "sabia-piloto-1") throw Error();
+        const next = check(obj.data);
+        if (data.length && !confirm("Substituir a ficha atual pela cópia?"))
+          return;
+        data = next;
+        dirty = false;
+        refresh();
+        el("msg").textContent = "Cópia carregada.";
+      } catch {
+        el("msg").textContent = "Cópia inválida. A ficha atual foi preservada.";
+      }
+    };
+    el("print").onclick = () => window.print();
+    window.onbeforeunload = (e) => {
+      if (dirty) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    };
+    refresh();
+  </script>
+</html>

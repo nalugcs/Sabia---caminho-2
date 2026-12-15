@@ -23,7 +23,8 @@ export async function POST(req: Request) {
     const p = await db.participant.findUnique({
       where: { code },
       include: {
-        sessions: { orderBy: { lessonNumber: "asc" } },
+        // A mesma prioridade de retomada usada em licao/iniciar.
+        sessions: { orderBy: [{ interactionCount: "desc" }, { startedAt: "desc" }, { id: "asc" }] },
         finalAnswer: true,
       },
     });

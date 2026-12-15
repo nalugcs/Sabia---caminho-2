@@ -9,6 +9,7 @@ import { Resumo } from "@/components/sabia/Resumo";
 import { QuestionarioFinal } from "@/components/sabia/QuestionarioFinal";
 import { Pesquisadora } from "@/components/sabia/Pesquisadora";
 import { chamarAPI, type EstadoSessao, type ResultadoEncerrar } from "@/components/sabia/tipos";
+import { toast } from "@/hooks/use-toast";
 import { Bird } from "lucide-react";
 
 type Visao =
@@ -23,18 +24,46 @@ type Visao =
 
 const CHAVE = "sabia_codigo";
 
+function guardarCodigo(code: string | null) {
+  try {
+    if (code) localStorage.setItem(CHAVE, code);
+    else localStorage.removeItem(CHAVE);
+  } catch {
+    toast({ title: code ? "Guarde seu código. Este navegador não permite salvá-lo." : "Não foi possível limpar o código neste navegador." });
+  }
+}
+
 export default function Page() {
   const [visao, setVisao] = useState<Visao>({ tipo: "carregando" });
   const [codigo, setCodigo] = useState<string | null>(null);
   const [estado, setEstado] = useState<EstadoSessao | null>(null);
   const iniciado = useRef(false);
 
+  const [offlinePronto, pronto] = useState(false);
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    let ativo = true;
+    async function preparar() {
+      try {
+        await navigator.serviceWorker.register("/sabia-sw.js", { updateViaCache: "none" });
+        await navigator.serviceWorker.ready;
+        const cache = (await caches.keys()).find(k => k.startsWith("sabia-ensaio-v1-"));
+        if (cache && await caches.match("/ensaio.html", { cacheName: cache }) && ativo) pronto(true);
+      } catch {
+        // O ensaio online continua disponível em navegadores sem cache.
+      }
+    }
+    void preparar();
+    return () => { ativo = false; };
+  }, []);
+
   // recuperação automática pelo mesmo link
   useEffect(() => {
     if (iniciado.current) return;
     iniciado.current = true;
     (async () => {
-      const salvo = localStorage.getItem(CHAVE);
+      let salvo: string | null = null;
+      try { salvo = localStorage.getItem(CHAVE); } catch { /* navegação privada */ }
       if (!salvo) {
         setVisao({ tipo: "landing" });
         return;
@@ -45,7 +74,7 @@ export default function Page() {
         setEstado(e);
         setVisao({ tipo: "trilha" });
       } catch {
-        localStorage.removeItem(CHAVE);
+        toast({ title: "Não foi possível retomar a trilha. Seu código continua salvo." });
         setVisao({ tipo: "landing" });
       }
     })();
@@ -58,20 +87,22 @@ export default function Page() {
   }, []);
 
   function onRegistrado(code: string) {
-    localStorage.setItem(CHAVE, code);
+    guardarCodigo(code);
     setCodigo(code);
-    carregarEstado(code).then(() => setVisao({ tipo: "trilha", focoDialogo: 1 }));
+    carregarEstado(code).then(() => setVisao({ tipo: "trilha", focoDialogo: 1 })).catch(() => {
+      toast({ title: "Não foi possível abrir a trilha. Tente novamente com seu código." });
+    });
   }
 
   function onRecuperado(e: EstadoSessao) {
-    localStorage.setItem(CHAVE, e.participante.code);
+    guardarCodigo(e.participante.code);
     setCodigo(e.participante.code);
     setEstado(e);
     setVisao({ tipo: "trilha" });
   }
 
   function sair() {
-    localStorage.removeItem(CHAVE);
+    guardarCodigo(null);
     setCodigo(null);
     setEstado(null);
     setVisao({ tipo: "landing" });
@@ -79,7 +110,9 @@ export default function Page() {
 
   function voltarTrilha(focoDialogo?: number) {
     if (codigo) {
-      carregarEstado(codigo).then(() => setVisao({ tipo: "trilha", focoDialogo }));
+      carregarEstado(codigo).then(() => setVisao({ tipo: "trilha", focoDialogo })).catch(() => {
+        toast({ title: "Não foi possível atualizar a trilha.", description: "Confira sua conexão e tente voltar novamente.", variant: "destructive" });
+      });
     } else {
       setVisao({ tipo: "landing" });
     }
@@ -97,6 +130,7 @@ export default function Page() {
   if (visao.tipo === "landing") {
     return (
       <Landing
+        offlinePronto={offlinePronto}
         onRegistrado={onRegistrado}
         onRecuperado={onRecuperado}
         onPesquisadora={() => setVisao({ tipo: "pesquisadora" })}
@@ -133,17 +167,17 @@ export default function Page() {
   if (visao.tipo === "licao") {
     return (
       <Licao
-        key={`${visao.numero}-${visao.modo}-${Date.now()}`}
+        key={`${visao.numero}-${visao.modo}`}
         codigo={codigo}
         lessonNumber={visao.numero}
         mode={visao.modo}
         onVoltar={() => voltarTrilha()}
-        onEncerrada={(resultado, sessionId) =>
+        onEncerrada={(resultado, sessionId, modo) =>
           setVisao({
             tipo: "resumo",
             sessionId,
             numero: visao.numero,
-            modo: visao.modo,
+            modo,
             resultado,
           })
         }
@@ -173,7 +207,7 @@ export default function Page() {
         codigo={codigo}
         onVoltar={() => voltarTrilha()}
         onConcluido={() => {
-          carregarEstado(codigo).then(() => setVisao({ tipo: "obrigado" }));
+          setVisao({ tipo: "obrigado" });
         }}
       />
     );

@@ -52,25 +52,20 @@ export async function POST(req: Request) {
     if (!ctx) return NextResponse.json({ erro: "Lição não encontrada." }, { status: 404 });
 
     const { texto, provedor, latencyMs } = await gerarTexto(promptDicaConversa(ctx));
-    const { exibicao, nota } = extrairNotaOculta(texto);
+    const { exibicao } = extrairNotaOculta(texto);
 
-    const msg = await db.chatMessage.create({
-      data: {
-        sessionId,
-        role: "PROFESSORA",
-        content: exibicao,
-        nota,
-        provider: provedor,
-        latencyMs,
-      },
+    const msg = await db.$transaction(async tx => {
+      const ativa = await tx.lessonSession.updateMany({
+        where: { id: sessionId, status: "EM_ANDAMENTO", interactionCount: session.interactionCount },
+        data: { hintsUsed: { increment: 1 } },
+      });
+      if (!ativa.count) return null;
+      return tx.chatMessage.create({
+        data: { sessionId, role: "PROFESSORA", content: exibicao, nota: null, provider: provedor, latencyMs },
+      });
     });
-
-    await db.lessonSession.update({
-      where: { id: sessionId },
-      data: { hintsUsed: { increment: 1 } },
-    });
-
-    return NextResponse.json({ mensagem: formatarMensagem(msg) });
+    if (!msg) return NextResponse.json({erro:"A atividade mudou. Retome a lição antes de pedir outra dica."},{status:409});
+    return NextResponse.json({ mensagem: formatarMensagem(msg), provedor });
   } catch (e) {
     console.error("[licao/dica]", e);
     return NextResponse.json({ erro: "Erro ao pedir dica." }, { status: 500 });

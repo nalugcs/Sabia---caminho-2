@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Revisar } from "./Revisar";
+import { Pia } from "./Pia";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -25,7 +27,7 @@ interface Props {
   sessionId: string;
   exercicios: Exercicio[];
   modo: string; // completar | jogo
-  onEncerrar: () => void;
+  onEncerrar: () => Promise<void>;
 }
 
 type Resposta = string | string[] | { esq: string; dir: string }[];
@@ -43,6 +45,10 @@ const ROTULO_TIPO: Record<string, string> = {
   associar: "Associe os pares",
 };
 
+function paresIniciais(ex?: Exercicio) {
+  return (ex?.colunaEsq ?? []).map(esq => ({ esq, dir: "" }));
+}
+
 export function Atividade({ sessionId, exercicios, modo, onEncerrar }: Props) {
   const [lista, setLista] = useState<Exercicio[]>(exercicios);
   const [indice, setIndice] = useState(() => {
@@ -52,7 +58,7 @@ export function Atividade({ sessionId, exercicios, modo, onEncerrar }: Props) {
   const [digitado, setDigitado] = useState("");
   const [selecionada, setSelecionada] = useState<string | null>(null);
   const [montada, setMontada] = useState<string[]>([]);
-  const [pares, setPares] = useState<{ esq: string; dir: string; ligadoA?: string }[]>([]);
+  const [pares, setPares] = useState<{ esq: string; dir: string; ligadoA?: string }[]>(() => paresIniciais(exercicios[indice]));
   const [resultado, setResultado] = useState<RespostaExercicio | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [dica, setDica] = useState<string | null>(null);
@@ -63,31 +69,20 @@ export function Atividade({ sessionId, exercicios, modo, onEncerrar }: Props) {
   const [respondidas, setRespondidas] = useState(() =>
     exercicios.filter((e) => e.respondida).length
   );
-  const [sequencia, setSequencia] = useState(0); // acertos seguidos
+  const [sequencia, setSequencia] = useState(() => {
+    let seguidas = 0;
+    for (const item of exercicios) {
+      if (!item.respondida) break;
+      seguidas = item.correta ? seguidas + 1 : 0;
+    }
+    return seguidas;
+  }); // acertos seguidos
   const [encerrando, setEncerrando] = useState(false);
   const [flash, setFlash] = useState<null | "ok" | "erro">(null);
 
   const ex = lista[indice];
   const total = lista.length;
-  const concluida = respondidas >= total;
-
-  // estado dos pares (associar) ao trocar de questão
-  useEffect(() => {
-    setDica(null);
-    setResultado(null);
-    setDigitado("");
-    setSelecionada(null);
-    setMontada([]);
-    setSequencia((s) => (resultado?.correta ? s : 0));
-    if (ex?.tipo === "associar" && ex.colunaEsq && ex.colunaDir) {
-      setPares([
-        ...ex.colunaEsq.map((esq) => ({ esq, dir: "", ligadoA: undefined })),
-        ...ex.colunaDir.map((dir) => ({ esq: "", dir, ligadoA: undefined })),
-      ]);
-    }
-    // reset proposital a cada TROCA de questão (indice); resultado/ex são lidos
-    // do fechamento apenas para o reset — não devem re-disparar o efeito
-  }, [indice]);
+  const concluida = total > 0 && respondidas >= total;
 
   // flash de acerto/erro (animação discreta)
   useEffect(() => {
@@ -122,11 +117,11 @@ export function Atividade({ sessionId, exercicios, modo, onEncerrar }: Props) {
   }
 
   function respostaValida(): boolean {
-    if (!ex || resultado) return false;
+    if (!ex || resultado || carregandoDica || encerrando) return false;
     if (ex.tipo === "multipla") return !!selecionada;
     if (ex.tipo === "digitada") return digitado.trim().length > 0;
-    if (ex.tipo === "ordenar") return montada.length > 0;
-    if (ex.tipo === "associar") return pares.filter((p) => p.esq && p.ligadoA).length > 0;
+    if (ex.tipo === "ordenar") return montada.length > 0 && palavrasRestantes.length === 0;
+    if (ex.tipo === "associar") return pares.filter((p) => p.esq && p.ligadoA).length === ex.colunaEsq?.length;
     return false;
   }
 
@@ -138,7 +133,6 @@ export function Atividade({ sessionId, exercicios, modo, onEncerrar }: Props) {
     if (ex.tipo === "associar") {
       const links = pares.filter((p) => p.esq && p.ligadoA);
       return links.map((l) => {
-        const dir = pares.find((p) => p.dir && p.dir === l.ligadoA);
         return { esq: l.esq, dir: l.ligadoA as string };
       });
     }
@@ -168,7 +162,15 @@ export function Atividade({ sessionId, exercicios, modo, onEncerrar }: Props) {
   }
 
   function proxima() {
-    if (indice < total - 1) setIndice(indice + 1);
+    const pendente = lista.findIndex(e => !e.respondida);
+    if (pendente >= 0) setIndice(pendente);
+    setDica(null);
+    setDigitado("");
+    setSelecionada(null);
+    setMontada([]);
+    setFlash(null);
+    setPares(paresIniciais(lista[pendente]));
+    setResultado(null);
   }
 
   async function encerrar() {
@@ -181,7 +183,7 @@ export function Atividade({ sessionId, exercicios, modo, onEncerrar }: Props) {
     }
     setEncerrando(true);
     try {
-      onEncerrar();
+      await onEncerrar();
     } finally {
       setEncerrando(false);
     }
@@ -196,7 +198,7 @@ export function Atividade({ sessionId, exercicios, modo, onEncerrar }: Props) {
   }
 
   // ---------- Tela de atividade concluída ----------
-  if (concluida) {
+  if (concluida && !resultado) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center px-6 py-10 text-center animar-entrada">
         <div className="w-20 h-20 rounded-full bg-verde text-creme flex items-center justify-center shadow-lg">
@@ -207,6 +209,7 @@ export function Atividade({ sessionId, exercicios, modo, onEncerrar }: Props) {
           {acertos} de {respondidas} questões corretas ({respondidas > 0 ? Math.round((acertos / respondidas) * 100) : 0}%).
           Veja o resumo detalhado e o que fazer a seguir.
         </p>
+        <Revisar lista={lista}/>
         {sequencia >= 3 && (
           <Badge className="mt-3 bg-ruivo text-creme gap-1">
             <Flame className="w-3.5 h-3.5" aria-hidden /> sequência de {sequencia} acertos!
@@ -314,7 +317,7 @@ export function Atividade({ sessionId, exercicios, modo, onEncerrar }: Props) {
                 value={digitado}
                 onChange={(e) => setDigitado(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     responder();
                   }
@@ -386,6 +389,8 @@ export function Atividade({ sessionId, exercicios, modo, onEncerrar }: Props) {
             />
           )}
 
+          {!atualRespondida && ex.tipo==="ordenar" && <p role="status" className="mt-2 text-sm">Palavras usadas · {montada.length} de {ex.palavras?.length}</p>}
+          {!atualRespondida && ex.tipo==="associar" && <p role="status" className="mt-2 text-sm">Pares ligados · {pares.filter(p=>p.ligadoA).length} de {ex.colunaEsq?.length}</p>}
           {/* dica */}
           {!atualRespondida && (
             <div className="mt-4">
@@ -429,10 +434,11 @@ export function Atividade({ sessionId, exercicios, modo, onEncerrar }: Props) {
                 ) : (
                   <>
                     <X className="w-5 h-5 text-ruivo" aria-hidden />
-                    <span className="text-ruivo">Não foi essa — veja o gabarito:</span>
+                    <span className="text-ruivo">Confira a resposta esperada.</span>
                   </>
                 )}
               </div>
+              <Pia key={ex.id} feliz={resultado.correta} fala={resultado.correta ? (sequencia >= 2 ? `${sequencia} acertos seguidos! Tente falar a frase sem olhar.` : "Agora tente usar essa expressão em outra situação.") : "Guardei esta questão para a revisão no fim da atividade."} dica={ex.tipo === "associar" ? "Releia os pares de trás para a frente." : "Cubra a resposta e tente recuperá-la de memória."}/>
               {typeof resultado.gabarito === "string" && !resultado.correta && (
                 <p className="mt-1.5 text-[15px] font-medium text-tinta">{resultado.gabarito}</p>
               )}
@@ -452,7 +458,7 @@ export function Atividade({ sessionId, exercicios, modo, onEncerrar }: Props) {
           )}
 
           {/* ações */}
-          <div className="mt-5 flex justify-between items-center gap-3">
+          <div className="mt-5 flex flex-wrap justify-between items-center gap-3">
             {!atualRespondida ? (
               <Button
                 onClick={responder}
@@ -462,7 +468,7 @@ export function Atividade({ sessionId, exercicios, modo, onEncerrar }: Props) {
                 {enviando ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <Check className="w-4 h-4" aria-hidden />}
                 Confirmar resposta
               </Button>
-            ) : indice < total - 1 ? (
+            ) : !concluida ? (
               <Button
                 onClick={proxima}
                 className="bg-verde hover:bg-verde/90 text-creme rounded-full px-6"
@@ -471,12 +477,13 @@ export function Atividade({ sessionId, exercicios, modo, onEncerrar }: Props) {
                 <ChevronRight className="w-4 h-4" aria-hidden />
               </Button>
             ) : (
-              <Button onClick={encerrar} className="bg-verde hover:bg-verde/90 text-creme rounded-full px-6">
-                Ver resumo
+              <Button onClick={proxima} className="bg-verde hover:bg-verde/90 text-creme rounded-full px-6">
+                Ver resultado
                 <ChevronRight className="w-4 h-4" aria-hidden />
               </Button>
             )}
           </div>
+          {!concluida && respondidas>0 && <button type="button" disabled={enviando || carregandoDica || encerrando} onClick={encerrar} className="underline text-sm mt-4 py-2">Encerrar antes do fim</button>}
         </div>
       )}
     </div>
@@ -523,8 +530,8 @@ function Associar({
   const ligadoDe = (d: string) => pares.find((p) => p.ligadoA === d && p.esq);
 
   return (
-    <div className="mt-4 grid grid-cols-2 gap-3">
-      <div className="space-y-2">
+    <div className="mt-4 grid grid-cols-2 gap-2 break-words [overflow-wrap:anywhere]">
+      <div className="space-y-2 min-w-0">
         {esq.map((e) => {
           const ligado = pares.find((p) => p.esq === e)?.ligadoA;
           const ativo = selecionadoEsq === e;
@@ -534,7 +541,7 @@ function Associar({
               type="button"
               disabled={travado}
               onClick={() => clicarEsquerda(e)}
-              className={`w-full text-left rounded-xl border-2 px-3.5 py-3 text-sm font-medium transition-all touch-manipulation flex items-center justify-between gap-2 ${
+              className={`w-full text-left rounded-xl border-2 px-3.5 py-3 text-sm font-medium transition-all touch-manipulation flex flex-wrap items-center justify-between gap-2 ${
                 ativo
                   ? "border-ruivo bg-ruivo/10"
                   : ligado
@@ -545,7 +552,7 @@ function Associar({
             >
               <span>{e}</span>
               {ligado ? (
-                <span className="text-[11px] text-verde font-semibold flex items-center gap-1 truncate">
+                <span className="text-[11px] text-verde font-semibold flex items-center gap-1">
                   <Link2 className="w-3.5 h-3.5 shrink-0" aria-hidden /> {ligado}
                 </span>
               ) : (
@@ -555,7 +562,7 @@ function Associar({
           );
         })}
       </div>
-      <div className="space-y-2">
+      <div className="space-y-2 min-w-0">
         {dir.map((d) => {
           const usadoPor = ligadoDe(d);
           const ativo = pares.find((p) => p.ligadoA === d && p.esq === selecionadoEsq);
@@ -575,7 +582,7 @@ function Associar({
               aria-pressed={!!ativo}
             >
               {d}
-              {usadoPor && <span className="block text-[11px] text-verde font-semibold mt-0.5 truncate">← {usadoPor.esq}</span>}
+              {usadoPor && <span className="block text-[11px] text-verde font-semibold mt-0.5">← {usadoPor.esq}</span>}
             </button>
           );
         })}

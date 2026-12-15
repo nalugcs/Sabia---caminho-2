@@ -42,10 +42,12 @@ export async function POST(req: Request) {
     if (!ok) return NextResponse.json({ erro: motivo }, { status: 400 });
 
     const novoProgresso = lessonNumber; // lições 1..lessonNumber concluídas
-    await db.participant.update({
-      where: { id: p.id },
+    const avancou = await db.participant.updateMany({
+      where: { id: p.id, lessonProgress: p.lessonProgress },
       data: { lessonProgress: novoProgresso, lastActiveAt: new Date() },
     });
+
+    if (!avancou.count) return NextResponse.json({ erro: "O progresso mudou. Reabra a trilha para atualizar." }, { status: 409 });
 
     const trilhaCompleta = novoProgresso >= TRILHA_LICOES;
 

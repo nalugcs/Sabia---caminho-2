@@ -1,3 +1,4 @@
+import { idPesquisa } from "@/lib/identificador";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { PIN_PESQUISADORA, TRILHA_LICOES } from "@/lib/pesquisa";
@@ -28,16 +29,16 @@ export async function GET(req: Request) {
     });
 
     const lista = participantes.map((p) => {
-      const notas = p.sessions.map((s) => s.score || 0);
+      const notas = p.sessions.flatMap(s=>s.score == null ? [] : [s.score]);
       const media = notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : null;
       return {
-        codigo: p.code,
+        codigo: idPesquisa(p.id),
         idioma: p.language,
         idade: p.age,
         nivelDeclarado: p.selfLevel,
         status: p.status,
         criadoEm: p.createdAt,
-        concluidas: p.sessions.length,
+        concluidas: p.lessonProgress,
         mediaNotas: media != null ? Math.round(media * 10) / 10 : null,
         evolucao: p.sessions.map((s) => ({ licao: s.lessonNumber, nota: s.score })),
         questionarioFinal: !!p.finalAnswer,
@@ -49,11 +50,11 @@ export async function GET(req: Request) {
       where: { status: "ENCERRADA" },
       select: { lessonNumber: true, score: true, correctCount: true, durationSec: true, interactionCount: true, hintsUsed: true },
     });
-    const porLicao: Record<number, { n: number; somaNota: number; somaAcertos: number; somaTempo: number }> = {};
+    const porLicao: Record<number, { n: number; avaliadas: number; somaNota: number; somaAcertos: number; somaTempo: number }> = {};
     for (const s of sessoes) {
-      const g = (porLicao[s.lessonNumber] ||= { n: 0, somaNota: 0, somaAcertos: 0, somaTempo: 0 });
+      const g = (porLicao[s.lessonNumber] ||= { n: 0, avaliadas: 0, somaNota: 0, somaAcertos: 0, somaTempo: 0 });
       g.n++;
-      g.somaNota += s.score || 0;
+      if(s.score != null){g.avaliadas++;g.somaNota += s.score;}
       g.somaAcertos += s.correctCount;
       g.somaTempo += s.durationSec || 0;
     }
@@ -61,7 +62,7 @@ export async function GET(req: Request) {
       .map(([licao, g]) => ({
         licao: Number(licao),
         n: g.n,
-        mediaNota: Math.round((g.somaNota / g.n) * 10) / 10,
+        mediaNota: g.avaliadas ? Math.round((g.somaNota / g.avaliadas) * 10) / 10 : null,
         mediaAcertos: Math.round((g.somaAcertos / g.n) * 10) / 10,
         mediaTempoMin: Math.round((g.somaTempo / g.n / 60) * 10) / 10,
       }))
@@ -126,7 +127,7 @@ export async function GET(req: Request) {
       resumo: {
         totalParticipantes: participantes.length,
         finalizados: participantes.filter((p) => p.status === "FINALIZADO").length,
-        totalLicoes: sessoes.length,
+        totalLicoes: participantes.reduce((n,p)=>n+p.lessonProgress,0),
         idiomas: {
           Ingles: lista.filter((p) => p.idioma === "Inglês").length,
           Espanhol: lista.filter((p) => p.idioma === "Espanhol").length,
@@ -140,7 +141,7 @@ export async function GET(req: Request) {
       dg,
       incidentes,
       trilha: TRILHA_LICOES,
-    });
+    },{headers:{"Cache-Control":"private, no-store"}});
   } catch (e) {
     console.error("[pesquisa/dados]", e);
     return NextResponse.json({ erro: "Erro ao carregar dados." }, { status: 500 });

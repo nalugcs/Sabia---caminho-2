@@ -1,109 +1,54 @@
 "use client";
-
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Check, Copy, Share2 } from "lucide-react";
+import { Copy } from "lucide-react";
 
-interface Props {
-  /** Texto a copiar (ex.: código do participante) */
-  valor: string;
-  /** Texto completo do compartilhamento */
-  texto?: string;
-  rotulo?: string;
-  variant?: "solido" | "suave";
-  className?: string;
-}
-
-/**
- * Copiar + compartilhar (feedback item 8): área de transferência com feedback
- * visual ("Copiado!") e menu nativo de compartilhamento (navigator.share),
- * com fallback para WhatsApp quando o dispositivo não tem share nativo.
- */
 export function BotaoCopiar({
   valor,
-  texto,
-  rotulo = "Copiar",
-  variant = "suave",
-  className = "",
-}: Props) {
-  const [copiado, setCopiado] = useState(false);
-
+  mostrar = false,
+}: {
+  valor: string;
+  mostrar?: boolean;
+}) {
+  const [status, avisar] = useState("");
   async function copiar() {
     try {
       await navigator.clipboard.writeText(valor);
+      avisar("Copiado! Guarde em local privado.");
     } catch {
-      // fallback para navegadores sem Clipboard API (http antigo)
-      const ta = document.createElement("textarea");
-      ta.value = valor;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand("copy");
-      } catch {
-        /* ignora */
-      }
-      document.body.removeChild(ta);
+      avisar("Cópia bloqueada. Selecione o código e copie manualmente.");
     }
-    setCopiado(true);
-    setTimeout(() => setCopiado(false), 2000);
   }
-
-  async function compartilhar() {
-    const conteudo = texto || valor;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "Sabiá", text: conteudo });
-        return;
-      } catch {
-        // usuário cancelou ou navegador falhou — cai para o WhatsApp
-      }
-    }
-    window.open(
-      `https://wa.me/?text=${encodeURIComponent(conteudo)}`,
-      "_blank",
-      "noopener,noreferrer"
-    );
-  }
-
-  return (
-    <span className={`inline-flex gap-2 ${className}`}>
-      <Button
-        type="button"
-        variant={variant === "solido" ? "default" : "outline"}
-        size="sm"
-        onClick={copiar}
-        className={
-          variant === "solido"
-            ? "bg-verde hover:bg-verde/90 text-creme"
-            : "border-verde/40 text-verde hover:bg-areia"
-        }
-        aria-live="polite"
-      >
-        {copiado ? (
-          <>
-            <Check className="w-4 h-4" aria-hidden />
-            Copiado!
-          </>
-        ) : (
-          <>
-            <Copy className="w-4 h-4" aria-hidden />
-            {rotulo}
-          </>
-        )}
-      </Button>
+  const controle = (
+    <div className="flex flex-col items-center gap-2 max-w-56">
+      {!mostrar && (
+        <span className="font-mono break-all select-all text-base">
+          {valor}
+        </span>
+      )}
       <Button
         type="button"
         variant="outline"
         size="sm"
-        onClick={compartilhar}
-        className="border-verde/40 text-verde hover:bg-areia"
-        aria-label="Compartilhar"
-        title="Compartilhar (WhatsApp ou apps do dispositivo)"
+        onClick={copiar}
+        className="bg-creme text-verde border-verde/40 hover:bg-areia"
       >
-        <Share2 className="w-4 h-4" aria-hidden />
+        <Copy aria-hidden />
+        Copiar código
       </Button>
-    </span>
+      <span role="status" className="text-sm">
+        {status}
+      </span>
+    </div>
+  );
+  return mostrar ? (
+    controle
+  ) : (
+    <details className="text-sm print:hidden" onToggle={() => avisar("")}>
+      <summary className="cursor-pointer py-2 underline">
+        Meu código de acesso
+      </summary>
+      {controle}
+    </details>
   );
 }

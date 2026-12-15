@@ -1,5 +1,6 @@
 "use client";
 
+import { Pia } from "./Pia";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -65,6 +66,7 @@ export function Trilha({ estado, codigo, focoDialogo, onAbrirLicao, onVerQuestio
   const finalizado = estado.questionarioFinalRespondido || estado.participante.status === "FINALIZADO";
 
   function abrirDialogoModo(l: InfoLicao) {
+    if (l.emAndamento) return abrirLicao(l.numero, l.emAndamento.mode);
     setLicaoSelecionada(l);
     setModoSelecionado(null);
     setDialogoAberto(true);
@@ -95,14 +97,13 @@ export function Trilha({ estado, codigo, focoDialogo, onAbrirLicao, onVerQuestio
       {/* cabeçalho do participante */}
       <header className="bg-verde text-creme">
         <div className="mx-auto max-w-3xl px-6 py-8">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <img src="/marca/sabia-simbolo-negative.svg" alt="Sabiá" className="w-9 h-9" width={36} height={36} />
               <div>
                 <div className="fonte-marca text-xl leading-tight">Olá, {estado.participante.primeiroNome}</div>
                 <div className="text-xs text-creme/70 mt-0.5">
-                  {estado.participante.idioma} · {estado.participante.nivelCEFR || `nível ${estado.participante.nivelDeclarado}`} ·{" "}
-                  <span className="font-mono">{codigo}</span>
+                  {estado.participante.idioma} · {estado.participante.nivelCEFR || `nível ${estado.participante.nivelDeclarado}`}
                 </div>
               </div>
             </div>
@@ -115,12 +116,7 @@ export function Trilha({ estado, codigo, focoDialogo, onAbrirLicao, onVerQuestio
               >
                 Sair
               </Button>
-              <BotaoCopiar
-                valor={codigo}
-                texto={`Meu código no Sabiá: ${codigo} — assim retomo minha trilha de idiomas.`}
-                rotulo="Copiar código"
-                className="[&_button]:border-creme/30 [&_button]:text-creme/80 [&_button:hover]:bg-creme/10"
-              />
+              <BotaoCopiar valor={codigo} />
             </div>
           </div>
           <div className="mt-6">
@@ -136,6 +132,7 @@ export function Trilha({ estado, codigo, focoDialogo, onAbrirLicao, onVerQuestio
       </header>
 
       <main className="mx-auto max-w-3xl px-6 py-8 sm:py-10">
+<Pia fala={proxima?.emAndamento ? `A lição ${proxima.numero} ficou aberta. Vamos continuar de onde você parou?` : trilhaCompleta ? "Você completou as dez lições. Escolha uma para rever." : "Escolha uma lição e um jeito de praticar."} dica="Comece completando frases e use uma delas na conversa."/>
         {/* CTA principal */}
         {finalizado ? (
           <Card className="border-verde/30 bg-white">
@@ -144,7 +141,7 @@ export function Trilha({ estado, codigo, focoDialogo, onAbrirLicao, onVerQuestio
               <div>
                 <div className="fonte-marca text-lg font-semibold">Pesquisa concluída — muito obrigada!</div>
                 <p className="text-sm text-tinta/75 mt-1">
-                  Sua trilha e o questionário final foram registrados. Seu código <span className="font-mono">{codigo}</span> pode ser consultado caso precise.
+                  Sua trilha e o questionário final foram registrados. Para consultar o código, abra “Meu código de acesso” no topo da trilha.
                 </p>
               </div>
             </CardContent>
