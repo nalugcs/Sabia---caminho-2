@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { TRILHA_LICOES, QUESTOES_POR_MODO } from "@/lib/pesquisa";
 import { iniciarLicaoSchema, mensagemDeErro } from "@/lib/schemas";
-import { permitir, ipDe } from "@/lib/security";
+import { permitir } from "@/lib/security";
 import { gerarTexto } from "@/lib/ai/providers";
 import { promptAberturaConversa } from "@/lib/ai/prompts";
 import { extrairNotaOculta } from "@/lib/ai/parse";
@@ -18,7 +18,7 @@ import { formatarMensagem, formatarExercicio } from "@/lib/formatar";
 // Conversa: abertura natural da professora-IA. Revisão de lições concluídas permitida.
 export async function POST(req: Request) {
   try {
-    if (!permitir(`${new URL(req.url).pathname}:${ipDe(req)}`, 60)) {
+    if (!(await permitir(req, "licao/iniciar", 60))) {
       return NextResponse.json(
         { erro: "Muitas aberturas em seguida. Aguarde um minuto." },
         { status: 429 },
@@ -178,8 +178,8 @@ export async function POST(req: Request) {
       return { sessao, retomada: false };
     });
     return resposta(resultado.sessao, resultado.retomada);
-  } catch (e) {
-    console.error("[licao/iniciar]", e);
+  } catch {
+    console.error("[licao/iniciar] Falha na operação");
     return NextResponse.json(
       { erro: "Erro ao iniciar a lição." },
       { status: 500 },

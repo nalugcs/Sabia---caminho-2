@@ -4,7 +4,11 @@ Aplicação de pesquisa para aprendizagem de idiomas por conversas e atividades 
 
 Cada participante percorre 10 lições em Inglês, Espanhol ou Francês. Em cada lição pode praticar conversa, completar frases ou jogo, repetir atividades e revisar lições concluídas. O avanço para a próxima lição é explícito. Nos exercícios, o app calcula acertos a partir das respostas registradas; a conversa usa métricas separadas.
 
-## Executar localmente
+## Verificação isolada
+
+Para revisar a aplicação com dados fictícios, siga o [guia de homologação](HOMOLOGACAO.md). Execute `python3 -B scripts/verificar.py --integracao` antes de avaliar a integração.
+
+## Executar localmente em uma base de desenvolvimento vazia
 
 1. Instale [Bun](https://bun.sh/) e copie `.env.example` para `.env`.
 2. Defina `RESEARCHER_PIN` com um segredo longo e aleatório. Configure `GOOGLE_API_KEY` para Gemini (principal) e `GROQ_API_KEY` para Groq (fallback). Os modelos padrão são `gemini-2.5-flash` e `openai/gpt-oss-120b`; altere `GOOGLE_MODEL` ou `GROQ_MODEL` se necessário. Se ambas as APIs falharem, o app usa uma resposta local por regras. Não coloque chaves no repositório.

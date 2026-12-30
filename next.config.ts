@@ -1,5 +1,10 @@
 import type { NextConfig } from "next";
 
+// Defesa adicional ao bloqueio de prévia desta branch em vercel.json.
+if (process.env.VERCEL_GIT_COMMIT_REF === "codex/sabia-p5-homologacao-20261230") {
+  throw new Error("Branch exclusiva para homologação local.");
+}
+
 // Headers de segurança — Fase A (docs/security/SECURITY.md § 2.3).
 // App 100% same-origin: fontes locais (next/font/local), sem CDNs, sem imagens
 // externas. As APIs de IA (Gemini/Groq) são chamadas server-side — a CSP não

@@ -26,6 +26,7 @@ model Participant {
   sessions      LessonSession[]
   microAnswers  MicroQuestionnaire[]
   finalAnswer   FinalQuestionnaire?
+  invitation    AccessInvitation?
 }
 
 // Catálogo de lições: 3 idiomas × 20 lições (nível por faixa).
@@ -174,4 +175,24 @@ model IncidentLog {
   provider  String
   detail    String
   createdAt DateTime @default(now())
+}
+
+// Janela de um minuto compartilhada entre processos. A chave deriva de escopo e IP.
+model AttemptWindow {
+  key       String   @id
+  attempts  Int
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
+// Um convite por participante. O código novo só vira credencial após confirmação.
+model AccessInvitation {
+  participantId String      @id
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  digest        String      @unique
+  receipt       String
+  expiresAt     DateTime    @db.Timestamptz(3)
+
+  @@index([expiresAt])
 }

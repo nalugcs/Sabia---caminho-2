@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { avancarSchema, mensagemDeErro } from "@/lib/schemas";
-import { permitir, ipDe } from "@/lib/security";
+import { permitir } from "@/lib/security";
 import { podeConcluirLicao, type ResumoSessao } from "@/lib/trilha";
 import { TRILHA_LICOES } from "@/lib/pesquisa";
 
@@ -9,7 +9,7 @@ import { TRILHA_LICOES } from "@/lib/pesquisa";
 // Feedback da autora (item 6): o avanço nunca é automático após uma atividade.
 export async function POST(req: Request) {
   try {
-    if (!permitir(`${new URL(req.url).pathname}:${ipDe(req)}`, 20)) {
+    if (!(await permitir(req, "trilha/avancar", 20))) {
       return NextResponse.json({ erro: "Muitas tentativas. Aguarde um minuto." }, { status: 429 });
     }
     const analise = avancarSchema.safeParse(await req.json());
@@ -56,8 +56,8 @@ export async function POST(req: Request) {
       proximaLicao: trilhaCompleta ? null : novoProgresso + 1,
       trilhaCompleta,
     });
-  } catch (e) {
-    console.error("[trilha/avancar]", e);
+  } catch {
+    console.error("[trilha/avancar] Falha na operação");
     return NextResponse.json({ erro: "Erro ao concluir a lição." }, { status: 500 });
   }
 }

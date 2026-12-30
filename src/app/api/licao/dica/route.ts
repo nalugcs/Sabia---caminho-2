@@ -72,8 +72,8 @@ export async function POST(req: Request) {
     });
     if (!msg) return NextResponse.json({erro:"A atividade mudou. Retome a lição antes de pedir outra dica."},{status:409});
     return NextResponse.json({ mensagem: formatarMensagem(msg), provedor });
-  } catch (e) {
-    console.error("[licao/dica]", e);
+  } catch {
+    console.error("[licao/dica] Falha na operação");
     return NextResponse.json({ erro: "Erro ao pedir dica." }, { status: 500 });
   }
 }

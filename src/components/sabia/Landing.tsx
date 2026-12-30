@@ -12,7 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import { chamarAPI, type EstadoSessao } from "./tipos";
-import { IDIOMAS, NIVEIS_DECLARADOS } from "@/lib/pesquisa";
+import { IDIOMAS, NIVEIS_DECLARADOS, TRILHA_LICOES } from "@/lib/pesquisa";
 import { BotaoCopiar } from "./BotaoCopiar";
 import { BookOpen, CalendarCheck, ShieldCheck, Sparkles, Feather } from "lucide-react";
 
@@ -23,7 +23,8 @@ interface Props {
   onPesquisadora: () => void;
 }
 
-type Etapa = "hero" | "tcle" | "registro" | "codigo" | "recuperar";
+type Etapa = "hero" | "tcle" | "registro" | "codigo" | "recuperar" | "troca";
+type Troca = { idioma: string; concluidas: number; comprovante: string };
 
 export function Landing({ offlinePronto, onRegistrado, onRecuperado, onPesquisadora }: Props) {
   const [etapa, setEtapa] = useState<Etapa>("hero");
@@ -48,6 +49,8 @@ export function Landing({ offlinePronto, onRegistrado, onRecuperado, onPesquisad
   const [codigoGerado, setCodigoGerado] = useState("");
   const [codigoDigitado, setCodigoDigitado] = useState("");
   const [recuperando, setRecuperando] = useState(false);
+  const [troca, setTroca] = useState<Troca | null>(null);
+  const [erroTroca, setErroTroca] = useState(false);
 
   async function registrar() {
     setEnviando(true);
@@ -71,12 +74,23 @@ export function Landing({ offlinePronto, onRegistrado, onRecuperado, onPesquisad
 
   async function recuperar() {
     setRecuperando(true);
+    setErroTroca(false);
     try {
-      const estado = await chamarAPI<EstadoSessao>("/api/sessao/recuperar", {
+      const estado = await chamarAPI<EstadoSessao | { troca: Troca }>("/api/sessao/recuperar", {
         code: codigoDigitado,
+        comprovante: troca?.comprovante,
       });
+      if ("troca" in estado) {
+        setTroca(estado.troca);
+        setEtapa("troca");
+        return;
+      }
       onRecuperado(estado);
     } catch (e) {
+      if (troca) {
+        setErroTroca(true);
+        return;
+      }
       toast({ title: "Não foi possível recuperar o progresso", description: (e as Error).message, variant: "destructive" });
     } finally {
       setRecuperando(false);
@@ -339,6 +353,7 @@ export function Landing({ offlinePronto, onRegistrado, onRecuperado, onPesquisad
                 }}>
                   <Input
                     value={codigoDigitado}
+                    disabled={recuperando}
                     onChange={(e) => setCodigoDigitado(e.target.value.toUpperCase())}
                     placeholder="SAB-XXXXXXXXXXXX" autoComplete="off" spellCheck={false}
                     className="font-mono text-base tracking-wide h-12"
@@ -352,9 +367,35 @@ export function Landing({ offlinePronto, onRegistrado, onRecuperado, onPesquisad
                     {recuperando ? "Buscando..." : "Entrar"}
                   </Button>
                 </form>
-                <Button variant="link" className="mt-4 px-0 text-[#a43e20]" onClick={() => setEtapa("hero")}>
+                <Button variant="link" disabled={recuperando} className="mt-4 px-0 text-[#a43e20]" onClick={() => setEtapa("hero")}>
                   ← Voltar ao início
                 </Button>
+              </CardContent>
+            </Card>
+          )}
+          {etapa === "troca" && troca && (
+            <Card>
+              <CardContent className="p-6 sm:p-8">
+                <h1 tabIndex={-1} ref={titulo} className="fonte-marca text-2xl font-semibold">Esta é a sua trilha?</h1>
+                <p className="mt-3 font-semibold">{troca.idioma} · {troca.concluidas} de {TRILHA_LICOES} lições concluídas</p>
+                <p className="mt-3">
+                  Guarde o novo código em local privado. Ao confirmar, o código antigo deixará de funcionar em todos os aparelhos.
+                </p>
+                {erroTroca && <p role="alert" className="mt-3 text-[#a43e20]">
+                  Não conseguimos verificar a troca. Tente novamente com o novo código. Se o problema continuar, fale com a pesquisadora.
+                </p>}
+                <div className="mt-5 flex flex-wrap gap-3">
+                  <Button disabled={recuperando} onClick={() => void recuperar()}
+                    className="h-auto min-h-12 whitespace-normal bg-verde hover:bg-verde/90 text-creme">
+                    {recuperando ? "Verificando..." : "Confirmar troca e entrar"}
+                  </Button>
+                  <Button variant="outline" disabled={recuperando} className="h-auto min-h-12 whitespace-normal" onClick={() => {
+                    setTroca(null);
+                    setErroTroca(false);
+                    setCodigoDigitado("");
+                    setEtapa("recuperar");
+                  }}>Voltar</Button>
+                </div>
               </CardContent>
             </Card>
           )}

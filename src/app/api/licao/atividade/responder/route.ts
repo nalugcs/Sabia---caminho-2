@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { responderSchema, mensagemDeErro } from "@/lib/schemas";
-import { permitir, ipDe } from "@/lib/security";
+import { permitir } from "@/lib/security";
 import { gerarTexto } from "@/lib/ai/providers";
 import { promptAvaliarDigitada } from "@/lib/ai/prompts";
 import { parseVeredito } from "@/lib/ai/parse";
@@ -22,7 +22,7 @@ import { formatarExercicio } from "@/lib/formatar";
 // exato podem ir à IA (veredito estrito) — fallback nunca mente o resultado.
 export async function POST(req: Request) {
   try {
-    if (!permitir(`${new URL(req.url).pathname}:${ipDe(req)}`, 90)) {
+    if (!(await permitir(req, "licao/atividade/responder", 90))) {
       return NextResponse.json(
         { erro: "Muitas respostas em seguida. Aguarde um pouco." },
         { status: 429 },
@@ -219,8 +219,8 @@ export async function POST(req: Request) {
       progresso: { respondidas, total: totalLote, acertos },
       concluida: respondidas >= totalLote,
     });
-  } catch (e) {
-    console.error("[licao/atividade/responder]", e);
+  } catch {
+    console.error("[licao/atividade/responder] Falha na operação");
     return NextResponse.json(
       { erro: "Erro ao registrar a resposta." },
       { status: 500 },

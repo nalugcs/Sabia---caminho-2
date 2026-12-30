@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { gerarCodigoParticipante } from "@/lib/pesquisa";
 import { registroSchema, mensagemDeErro } from "@/lib/schemas";
-import { permitir, ipDe } from "@/lib/security";
+import { permitir } from "@/lib/security";
 
 export async function POST(req: Request) {
   try {
     // rate limit: 20 cadastros por minuto por IP (Fase A)
-    if (!permitir(`${new URL(req.url).pathname}:${ipDe(req)}`, 20)) {
+    if (!(await permitir(req, "registro", 20))) {
       return NextResponse.json({ erro: "Muitas tentativas. Aguarde um minuto." }, { status: 429 });
     }
 
@@ -39,8 +39,8 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json({ code: participante.code });
-  } catch (e) {
-    console.error("[registro]", e);
+  } catch {
+    console.error("[registro] Falha na operação");
     return NextResponse.json({ erro: "Erro ao registrar. Tente novamente." }, { status: 500 });
   }
 }
