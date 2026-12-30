@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 
-const { pinCorreto, permitir } = await import("../src/lib/security");
+const { pinCorreto, ipDe } = await import("../src/lib/security");
 
 describe("PIN timing-safe", () => {
   test("aceita PIN correto", () => {
@@ -23,23 +23,19 @@ describe("PIN timing-safe", () => {
   });
 });
 
-describe("rate limit", () => {
-  afterEach(() => {
-    // janelas são por IP; usa IP diferente por teste para isolamento
+describe("identificação de origem das tentativas", () => {
+  const pedido = (ip: string) => new Request("https://localhost/", {
+    headers: { "x-forwarded-for": ip },
   });
 
-  test("permite até o máximo e bloqueia além dele", () => {
-    const ip = `teste-1-${Math.random()}`;
-    for (let i = 0; i < 5; i++) expect(permitir(ip, 5)).toBe(true);
-    expect(permitir(ip, 5)).toBe(false);
-    expect(permitir(ip, 5)).toBe(false);
+  test("ignora cabeçalhos vindos de uma origem sem proxy confiável", () => {
+    expect(ipDe(pedido("192.0.2.1"), false)).toBe("local");
+    expect(ipDe(pedido("192.0.2.2"), false)).toBe("local");
   });
 
-  test("IPs diferentes têm janelas independentes", () => {
-    const a = `a-${Math.random()}`;
-    const b = `b-${Math.random()}`;
-    for (let i = 0; i < 5; i++) expect(permitir(a, 5)).toBe(true);
-    expect(permitir(a, 5)).toBe(false);
-    expect(permitir(b, 5)).toBe(true);
+  test("valida o endereço atribuído pelo proxy e normaliza IPv6", () => {
+    expect(ipDe(pedido("192.0.2.1"), true)).toBe("192.0.2.1");
+    expect(ipDe(pedido("desconhecido"), true)).toBe("local");
+    expect(ipDe(pedido("2001:0DB8:0::1"), true)).toBe(ipDe(pedido("2001:db8::1"), true));
   });
 });

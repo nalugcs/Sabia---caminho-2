@@ -2,13 +2,13 @@ import { idPesquisa } from "@/lib/identificador";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { PIN_PESQUISADORA, TRILHA_LICOES } from "@/lib/pesquisa";
-import { pinCorreto, permitir, ipDe } from "@/lib/security";
+import { pinCorreto, permitir } from "@/lib/security";
 
 // Painel da pesquisadora — dados pseudonimizados (código, nunca nome).
 export async function GET(req: Request) {
   try {
     // rate limit: 10 tentativas de PIN por minuto por IP (Fase A)
-    if (!permitir(`${new URL(req.url).pathname}:${ipDe(req)}`, 10)) {
+    if (!(await permitir(req, "pesquisa", 10))) {
       return NextResponse.json({ erro: "Muitas tentativas. Aguarde um minuto." }, { status: 429 });
     }
     const pin = req.headers.get("x-researcher-pin") || "";
@@ -164,8 +164,8 @@ export async function GET(req: Request) {
       incidentes,
       trilha: TRILHA_LICOES,
     },{headers:{"Cache-Control":"private, no-store"}});
-  } catch (e) {
-    console.error("[pesquisa/dados]", e);
+  } catch {
+    console.error("[pesquisa/dados] Falha na operação");
     return NextResponse.json({ erro: "Erro ao carregar dados." }, { status: 500 });
   }
 }

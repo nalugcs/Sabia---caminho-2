@@ -136,8 +136,8 @@ export async function POST(req: Request) {
         revisao: session.isReview,
       },
     });
-  } catch (e) {
-    console.error("[licao/encerrar]", e);
+  } catch {
+    console.error("[licao/encerrar] Falha na operação");
     return NextResponse.json({ erro: "Erro ao encerrar a atividade." }, { status: 500 });
   }
 }

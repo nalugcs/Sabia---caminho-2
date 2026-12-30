@@ -4,6 +4,7 @@
 // que devolvem as mensagens específicas em português.
 
 import { z } from "zod";
+import { MAX_MINUTOS } from "./tempo";
 import { IDIOMAS, MODOS_ACEITOS, TRILHA_LICOES } from "./pesquisa";
 
 const codigoParticipante = z
@@ -23,6 +24,7 @@ export const registroSchema = z.object({
 
 export const recuperarSchema = z.object({
   code: codigoParticipante,
+  comprovante: z.string().regex(/^[0-9a-f]{48}$/).optional(),
 });
 
 export const iniciarLicaoSchema = z.object({
@@ -61,7 +63,7 @@ export const microSchema = z.object({
   ml2: z.number().int().min(1).max(5),
   ml3: z.number().int().min(1).max(5),
   ml4: z.number().int().min(1).max(5),
-  tempoMin: z.number().int().min(0).max(600).nullish(),
+  tempoMin: z.number().int().min(0).max(MAX_MINUTOS).nullish(),
 });
 
 const likert = z.number().int().min(1).max(5);

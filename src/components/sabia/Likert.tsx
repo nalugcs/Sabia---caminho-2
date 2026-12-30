@@ -34,6 +34,7 @@ export function Likert({
             key={n}
             type="button"
             onClick={() => onChange(n)}
+            aria-pressed={valor === n}
             aria-label={`${afirmacao} — ${n}`}
             className={cn(
               "h-11 w-11 min-w-11 rounded-full border text-sm font-semibold transition-all touch-manipulation",

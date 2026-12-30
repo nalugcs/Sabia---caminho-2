@@ -2,6 +2,7 @@
 
 import { Pia } from "./Pia";
 import { useState } from "react";
+import { MAX_MINUTOS, minutosInformados } from "@/lib/tempo";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -62,12 +63,14 @@ export function Resumo({
   const [respondido, setRespondido] = useState(false);
   const [avancando, setAvancando] = useState(false);
 
+  const minutos = minutosInformados(tempoMin);
   const completo = ITENS_MICRO.every((i) => respostas[i.campo] != null);
   const m = resultado.metricas;
   const eExercicios = m.tipo === "exercicios";
   const exerciciosRespondidos = (resultado.exercicios || []).filter((e) => e.respondida);
 
   async function enviarMicro() {
+    if (minutos === undefined || !completo || enviando) return;
     setEnviando(true);
     try {
       await chamarAPI("/api/questionario/micro", {
@@ -76,7 +79,7 @@ export function Resumo({
         ml2: respostas.ml2,
         ml3: respostas.ml3,
         ml4: respostas.ml4,
-        tempoMin: Number(tempoMin) || null,
+        tempoMin: minutos,
       });
       setRespondido(true);
       toast({ title: "Questionário registrado — obrigada!" });
@@ -285,22 +288,27 @@ export function Resumo({
                   />
                 ))}
               </div>
-              <div className="mt-3 flex items-center gap-3">
-                <label htmlFor="tempo" className="text-[15px] shrink-0">
-                  Tempo aproximado gasto na atividade (min):
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <label htmlFor="tempo" className="text-[15px]">
+                  Tempo aproximado em minutos (opcional)
                 </label>
                 <Input
                   id="tempo"
                   inputMode="numeric"
                   value={tempoMin}
-                  onChange={(e) => setTempoMin(e.target.value.replace(/\D/g, "").slice(0, 3))}
+                  aria-invalid={minutos === undefined}
+                  aria-describedby="tempo-aviso"
+                  onChange={(e) => setTempoMin(e.target.value)}
                   className="w-20 bg-white"
                 />
               </div>
+              <p id="tempo-aviso" aria-live="polite" className="mt-1 text-sm text-tinta">
+                {minutos === undefined && `Digite um número inteiro de 0 a ${MAX_MINUTOS} ou deixe em branco.`}
+              </p>
               <div className="mt-5 flex justify-end">
                 <Button
                   onClick={enviarMicro}
-                  disabled={!completo || enviando}
+                  disabled={!completo || minutos === undefined || enviando}
                   className="bg-verde hover:bg-verde/90 text-creme"
                 >
                   {enviando ? "Registrando..." : "Registrar respostas"}

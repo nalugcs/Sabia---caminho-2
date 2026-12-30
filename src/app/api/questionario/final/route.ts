@@ -25,22 +25,37 @@ export async function POST(req: Request) {
     }
 
     const respostas = { ...camposQuestionario, qa1: qa1 || null, qa2: qa2 || null, qa3: qa3 || null };
-    const agora = new Date();
-    await db.$transaction([
-      db.finalQuestionnaire.upsert({
-        where: { participantId: p.id },
-        update: respostas,
-        create: { participantId: p.id, ...respostas },
-      }),
-      db.participant.update({
+    const aceito = await db.$transaction(async (tx) => {
+      // Só o envio que inserir o registro pode concluir a participação.
+      const dados = { participantId: p.id, ...respostas };
+      const { count } = await tx.finalQuestionnaire.createMany({
+        data: dados,
+        skipDuplicates: true,
+      });
+      if (!count) {
+        const repeticao = await tx.finalQuestionnaire.findUnique({
+          where: dados,
+          select: { id: true },
+        });
+        return Boolean(repeticao);
+      }
+      const agora = new Date();
+      await tx.participant.update({
         where: { id: p.id },
         data: { status: "FINALIZADO", finishedAt: p.finishedAt ?? agora, lastActiveAt: agora },
-      }),
-    ]);
+      });
+      return true;
+    });
+    if (!aceito) {
+      return NextResponse.json(
+        { erro: "O questionário final já tem respostas diferentes. Mantivemos o primeiro envio. Para corrigir, fale com a pesquisadora." },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json({ ok: true });
-  } catch (e) {
-    console.error("[questionario/final]", e);
+  } catch {
+    console.error("[questionario/final] Falha na operação");
     return NextResponse.json({ erro: "Erro ao registrar o questionário." }, { status: 500 });
   }
 }

@@ -18,24 +18,28 @@ export async function POST(req: Request) {
       return NextResponse.json({ erro: "Encerre a lição antes do questionário." }, { status: 409 });
     }
 
-    await db.microQuestionnaire.upsert({
-      where: { sessionId },
-      update: { ml1, ml2, ml3, ml4, tempoMin },
-      create: {
-        sessionId,
-        participantId: session.participantId,
-        lessonNumber: session.lessonNumber,
-        ml1,
-        ml2,
-        ml3,
-        ml4,
-        tempoMin,
-      },
+    const respostas = { sessionId, ml1, ml2, ml3, ml4, tempoMin };
+    // A restrição única de sessionId decide qual envio chega primeiro.
+    const { count } = await db.microQuestionnaire.createMany({
+      data: { ...respostas, participantId: session.participantId, lessonNumber: session.lessonNumber },
+      skipDuplicates: true,
     });
+    if (!count) {
+      const repeticao = await db.microQuestionnaire.findUnique({
+        where: respostas,
+        select: { id: true },
+      });
+      if (!repeticao) {
+        return NextResponse.json(
+          { erro: "Esta atividade já tem respostas diferentes. Mantivemos o primeiro envio. Para corrigir, fale com a pesquisadora." },
+          { status: 409 }
+        );
+      }
+    }
 
     return NextResponse.json({ ok: true });
-  } catch (e) {
-    console.error("[questionario/micro]", e);
+  } catch {
+    console.error("[questionario/micro] Falha na operação");
     return NextResponse.json({ erro: "Erro ao registrar respostas." }, { status: 500 });
   }
 }

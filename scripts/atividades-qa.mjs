@@ -174,6 +174,30 @@ try {
             const r = await (await summary).json();
             assert.equal(r.metricas.acertos, mode === "jogo" ? 7 : 6);
             assert.equal(r.metricas.percentual, mode === "jogo" ? 70 : 75);
+            const notas = page.getByRole("button", { name: / — 4$/ });
+            await notas.first().waitFor();
+            assert.equal(await notas.count(), 4);
+            for (const nota of await notas.all()) {
+              await nota.click();
+              assert.equal(await nota.getAttribute("aria-pressed"), "true");
+            }
+            const tempo = page.locator("#tempo");
+            const registrar = button("Registrar respostas");
+            await tempo.fill("601");
+            assert(await registrar.isDisabled());
+            assert.equal(await tempo.getAttribute("aria-invalid"), "true");
+            assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+            await tempo.fill(mode === "jogo" ? "0" : "");
+            const resposta = page.waitForResponse((r) =>
+              r.url().endsWith("/api/questionario/micro"),
+            );
+            await registrar.click();
+            assert.equal((await resposta).status(), 200);
+            const salvo = await db.query(
+              'SELECT "tempoMin" FROM "MicroQuestionnaire" WHERE "sessionId"=$1',
+              [sessionId],
+            );
+            assert.equal(salvo.rows[0].tempoMin, mode === "jogo" ? 0 : null);
             assert.equal(failures.length, 0);
           } catch (e) {
             console.log((await page.locator("body").innerText()).slice(-480));
@@ -211,6 +235,17 @@ try {
         console.log(language, mode, exercicios.length, "OK");
       }
     }
+    const urlCSV = "http://127.0.0.1:3329/api/pesquisa/export?tipo=micro";
+    assert.equal((await fetch(urlCSV)).status, 401);
+    const csv = await fetch(urlCSV, {
+      headers: { "x-researcher-pin": env.RESEARCHER_PIN },
+    });
+    assert.equal(csv.status, 200);
+    const [cabecalho, ...linhas] = (await csv.text()).trim().split("\n");
+    const coluna = cabecalho.split(",").indexOf('"tempo_min"');
+    assert.notEqual(coluna, -1);
+    assert.deepEqual(linhas.map((l) => l.split(",")[coluna]).sort(), ['""', '"0"']);
+    console.log("CSV de teste preservou ausência e zero");
   } finally {
     await browser.close();
     await db.end();

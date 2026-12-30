@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { mensagemSchema, mensagemDeErro } from "@/lib/schemas";
-import { permitir, ipDe } from "@/lib/security";
+import { permitir } from "@/lib/security";
 import { gerarTexto } from "@/lib/ai/providers";
 import { promptMensagemConversa } from "@/lib/ai/prompts";
 import { extrairNotaOculta } from "@/lib/ai/parse";
@@ -12,7 +12,7 @@ import { formatarMensagem } from "@/lib/formatar";
 // da professora-IA (correção breve integrada, nota oculta para métricas).
 export async function POST(req: Request) {
   try {
-    if (!permitir(`${new URL(req.url).pathname}:${ipDe(req)}`, 60)) {
+    if (!(await permitir(req, "licao/mensagem", 60))) {
       return NextResponse.json({ erro: "Muitas mensagens em seguida. Aguarde um pouco." }, { status: 429 });
     }
     const analise = mensagemSchema.safeParse(await req.json());
@@ -74,8 +74,8 @@ export async function POST(req: Request) {
     });
     if (!msg) return NextResponse.json({erro:"A conversa mudou. Retome a lição para ver as mensagens."},{status:409});
     return NextResponse.json({ mensagem: formatarMensagem(msg), provedor, acertou });
-  } catch (e) {
-    console.error("[licao/mensagem]", e);
+  } catch {
+    console.error("[licao/mensagem] Falha na operação");
     return NextResponse.json({ erro: "Erro ao processar a resposta. Tente reenviar." }, { status: 500 });
   }
 }

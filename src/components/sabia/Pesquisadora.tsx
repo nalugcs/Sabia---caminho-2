@@ -49,6 +49,7 @@ export function Pesquisadora({ onVoltar }: { onVoltar: () => void }) {
     setCarregando(true);
     try {
       const resposta = await fetch("/api/pesquisa/dados", { headers: { "x-researcher-pin": p }, cache: "no-store", signal: acesso.current.signal });
+      if (resposta.status === 429) throw new Error("Limite de consultas atingido. Aguarde um minuto e tente novamente.");
       if (!resposta.ok) throw new Error("PIN inválido ou acesso indisponível.");
       const d = (await resposta.json()) as DadosPesquisa;
       if (!acesso.current.signal.aborted) setDados(d);
@@ -63,6 +64,7 @@ export function Pesquisadora({ onVoltar }: { onVoltar: () => void }) {
   function baixar(tipo: string) {
     fetch(`/api/pesquisa/export?tipo=${encodeURIComponent(tipo)}`, { headers: { "x-researcher-pin": pin }, cache: "no-store", signal: acesso.current.signal })
       .then(async (resposta) => {
+        if (resposta.status === 429) throw new Error("Limite de consultas atingido. Aguarde um minuto antes de exportar.");
         if (!resposta.ok) throw new Error("Não foi possível exportar os dados.");
         const arquivo = await resposta.blob();
         if (acesso.current.signal.aborted) return;
